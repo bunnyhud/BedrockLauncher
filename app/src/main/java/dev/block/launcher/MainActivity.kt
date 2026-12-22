@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         brand.addView(text("NEXORA BEDROCK", 25f, pale, true))
         brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.1.0", 10f, muted, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT \${version()}", 11f, green, true)
+        val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
         status.background = shape(surface, border, 7)
         status.setPadding(dp(12), dp(9), dp(12), dp(9))
         header.addView(status)
@@ -142,7 +142,7 @@ class MainActivity : Activity() {
         addHeading(title, "Локальные файлы и управление библиотекой.")
         body.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() })
         val files = importedFiles().filter { extensions.contains(it.extension.lowercase()) }
-        body.addView(text("\${files.size} ФАЙЛ(ОВ)", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(6)) })
+        body.addView(text("${files.size} ФАЙЛ(ОВ)", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(6)) })
         showFiles(files)
     }
     private fun showFiles(files: List<File>) {
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
             val row = horizontal().apply { background = shape(surface, border, 8); setPadding(dp(10), dp(6), dp(5), dp(6)) }
             val info = vertical()
             info.addView(text(file.name, 13f, pale, true))
-            info.addView(text("\${file.extension.uppercase()}  •  \${formatSize(file.length())}", 10f, muted))
+            info.addView(text("${file.extension.uppercase()}  •  ${formatSize(file.length())}", 10f, muted))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(action("ОТКРЫТЬ") { openInMinecraft(file) })
             row.addView(action("×") { confirmDelete(file) })
@@ -168,7 +168,7 @@ class MainActivity : Activity() {
     private fun settings() {
         addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.1.0")
         val box = vertical()
-        box.addView(text("Minecraft: \${version() ?: "не найден"}", 14f, pale, true))
+        box.addView(text("Minecraft: ${version() ?: "не найден"}", 14f, pale, true))
         box.addView(text("Хранилище: внутренняя библиотека приложения", 12f, muted))
         box.addView(text("Импортированные файлы не устанавливаются автоматически. Лаунчер передаёт их официальной игре через Android.", 12f, muted))
         card(box)
@@ -194,14 +194,17 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ -> file.delete(); render() }.show()
     }
     private fun openInMinecraft(file: File) {
-        val uri = Uri.parse("content://$packageName.imports/\${Uri.encode(file.name)}")
         try {
+            val staging = File(cacheDir, "imports").apply { mkdirs() }
+            val shared = File(staging, file.name)
+            file.inputStream().use { input -> shared.outputStream().use { output -> input.copyTo(output) } }
+            val uri = Uri.parse("content://$packageName.imports/${Uri.encode(shared.name)}")
             startActivity(Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mimeFor(file.extension)); setPackage(game)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = ClipData.newRawUri("NEXORA import", uri)
             })
-        } catch (_: Exception) { toast("Minecraft не установлен или не поддерживает этот тип импорта.") }
+        } catch (_: Exception) { toast("Не удалось передать файл Minecraft. Проверь, что игра установлена.") }
     }
     private fun mimeFor(ext: String) = when (ext.lowercase()) {
         "png" -> "image/png"
@@ -241,7 +244,7 @@ class MainActivity : Activity() {
                 var destination = File(dir, clean)
                 var index = 1
                 while (destination.exists()) {
-                    destination = File(dir, "\${clean.substringBeforeLast('.', clean)}_$index.\${clean.substringAfterLast('.', "bin")}")
+                    destination = File(dir, "${clean.substringBeforeLast('.', clean)}_$index.${clean.substringAfterLast('.', "bin")}")
                     index++
                 }
                 temp = destination
@@ -258,7 +261,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                runOnUiThread { busy = false; toast("Добавлено в библиотеку: \${destination.name}"); render() }
+                runOnUiThread { busy = false; toast("Добавлено в библиотеку: ${destination.name}"); render() }
             } catch (e: Exception) {
                 temp?.delete()
                 runOnUiThread { busy = false; toast(e.message ?: "Ошибка импорта") }
