@@ -1,26 +1,32 @@
-# Block Launcher — Kotlin / Android
+# NEXORA BEDROCK
 
-Рабочая основа независимого лаунчера в тёмно-зелёном стиле присланного макета. Оригинальная картинка — референс, а не нарезанный интерфейс: кнопки и панели рисуются Android. Неофициальный продукт, не связан с Mojang/Microsoft.
+**Minecraft Bedrock content manager for Android** — landscape-first, Minecraft-inspired interface.
 
-## Создать APK без Android Studio
-1. Запусти генератор командой `python create_launcher.py` (на Windows также `py create_launcher.py`).
-2. Создай GitHub-репозиторий и загрузи **содержимое** папки BedrockLauncher, включая `.github`, в корень репозитория.
-3. В Actions открой Build APK. После успешного запуска скачай артефакт BlockLauncher-debug-apk, распакуй ZIP и установи app-debug.apk на Android 8.0+.
-4. Разреши установку из выбранного источника, если Android попросит.
+## Version 0.1.0
+- NEXORA BEDROCK branding and custom N avatar.
+- Landscape Android interface with overview and content sections.
+- Local private library for imported .mcpack, .mcaddon, .mcworld, PNG skin files and ZIP archives.
+- Open supported imported files in the official Minecraft app using Android content URI permissions.
+- Launch installed Minecraft Bedrock.
+- File list, size information and deletion confirmation.
+- No bundled Minecraft game files and no license circumvention.
 
-GitHub создаёт подписанный отладочным ключом APK. Ключ на временном runner может меняться: для постоянных обновлений нужна release-подпись своим keystore. Не публикуй секреты подписи в репозиторий.
+## Build APK
+GitHub Actions runs on every push and can also be started manually:
+1. Open **Actions**.
+2. Select **Build NEXORA BEDROCK APK**.
+3. Open the latest successful run.
+4. Download the **NEXORA-BEDROCK-debug-apk** artifact and extract the APK.
 
-## Локальная сборка
-Нужны JDK 17, Android SDK 35 и Gradle 8.9. Открой проект в Android Studio. Если IDE требует wrapper, выполни из папки проекта `gradle wrapper --gradle-version 8.9`, затем `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`). При необходимости укажи SDK в local.properties: `sdk.dir=...`. APK: app/build/outputs/apk/debug/app-debug.apk.
+The debug APK is intended for testing, not Play Store distribution.
 
-## Возможности
-- Запуск установленного com.mojang.minecraftpe и отображение версии.
-- Передача .mcpack/.mcaddon/.mcworld через временный read-only content URI. До 512 МБ. Результат импорта показывает Minecraft, не лаунчер.
-- Локальный список серверов с удалением и передачей адреса через minecraft://?addExternalServer=.
-- Очистка временных копий, ссылка на настройки игры и официальный магазин.
-- Без сторонних библиотек, root, доступа ко всем файлам, рекламы и сетевых разрешений.
+## Build locally
+Use JDK 17, Android SDK 35 and Gradle 8.9:
+`gradle --no-daemon :app:assembleDebug`
 
-## Ограничения и проверка
-Исходники подготовлены в чате; сборка и тестирование на устройстве здесь не выполнялись. Проверь сборку, запуск Minecraft, импорт всех трёх типов файлов и deep link сервера на своей версии игры. Некоторые версии Minecraft могут не принимать content URI или addExternalServer; тогда используй файловый менеджер и ручное добавление сервера внутри игры.
+Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Нет скачивания Minecraft, обхода лицензии, подмены аккаунтов, выбора произвольных версий, каталога модов или автоматической установки скинов. Авторизация Microsoft выполняется в официальной игре. Картинка не содержит готовых отдельных графических ассетов; данный интерфейс передаёт её стиль, но не является точной копией.
+## Current limitations
+This is an early content-manager build, not a standalone Minecraft distribution. Imported content is stored in the app's private library and handed to the official game; Android/Minecraft version behavior may vary. The app does not download Minecraft or install arbitrary APK versions. ZIP files are stored for organizing collections and are not unpacked yet.
+
+The APK size should grow from real features, assets and offline content—not meaningless padding.
