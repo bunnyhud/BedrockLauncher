@@ -2,14 +2,15 @@
 
 **Minecraft Bedrock content manager for Android** — landscape-first, Minecraft-inspired interface.
 
-## Version 0.3.0
+## Version 0.4.0
 - NEXORA BEDROCK branding and custom N avatar.
 - Landscape Android interface with overview and content sections.
 - Local private library for imported .mcpack, .mcaddon, .mcworld, PNG skin files and ZIP archives.
 - Open supported imported files in the official Minecraft app using Android content URI permissions.
 - Launch installed Minecraft Bedrock.
 - File list, size information and deletion confirmation.
-- Secure HTTPS downloads of supported content files directly into the local library.\n- Minecraft version detection and official Google Play update handoff.\n- No bundled Minecraft game files and no license circumvention.
+- Secure HTTPS downloads of supported content files directly into the local library.
+- Persistent favorites for quick access to selected content.\n- Minecraft version detection and official Google Play update handoff.\n- No bundled Minecraft game files and no license circumvention.
 
 ## Build APK
 GitHub Actions runs on every push and can also be started manually:
