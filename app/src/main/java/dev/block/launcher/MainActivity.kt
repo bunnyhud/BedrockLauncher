@@ -125,14 +125,16 @@ class MainActivity : Activity() {
         body.addView(text(subtitle, 12f, muted))
     }
     private fun card(content: LinearLayout) {
-        content.background = getDrawable(R.drawable.nexora_glass)\n        content.elevation = dp(4).toFloat()
+        content.background = getDrawable(R.drawable.nexora_glass)
+        content.elevation = dp(4).toFloat()
         content.setPadding(dp(13), dp(10), dp(13), dp(10))
         body.addView(content, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
     private fun overview() {
         addHeading("ТВОЯ БИБЛИОТЕКА MINECRAFT", "Управляй дополнениями, мирами и файлами в одном месте.")
         val hero = vertical()
-        hero.addView(text("ТВОЙ MINECRAFT. ТВОИ ПРАВИЛА.", 19f, Color.WHITE, true))\n        hero.addView(text("ТВОЯ ПРИКЛЮЧЕНЧЕСКАЯ БИБЛИОТЕКА", 10f, green, true))
+        hero.addView(text("ТВОЙ MINECRAFT. ТВОИ ПРАВИЛА.", 19f, Color.WHITE, true))
+        hero.addView(text("ТВОЯ ПРИКЛЮЧЕНЧЕСКАЯ БИБЛИОТЕКА", 10f, green, true))
         hero.addView(text("Импортируй .mcpack, .mcaddon, .mcworld и PNG-скины. Файлы сохраняются в библиотеке лаунчера.", 12f, pale))
         val buttons = horizontal()
         buttons.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
