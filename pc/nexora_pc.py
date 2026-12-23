@@ -1,108 +1,196 @@
 import os
+import json
+import shutil
 import subprocess
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 from pathlib import Path
 import webbrowser
 
-APP_NAME = "NEXORA BEDROCK PC"
-STORE_URL = "https://www.minecraft.net/en-us/download"
+APP = "NEXORA BEDROCK PC"
 BG, PANEL, PANEL2, BLUE = "#0D1B2B", "#14263A", "#1A3048", "#4DA6FF"
 WHITE, MUTED, GREEN = "#FFFFFF", "#A9B8C8", "#55D69E"
+DATA = Path(os.environ.get("APPDATA", str(Path.home()))) / "NEXORA BEDROCK PC"
+APK_DIR = DATA / "library"
+CONFIG = DATA / "settings.json"
+ANDROID_PACKAGE = "com.mojang.minecraftpe"
 
-class NexoraApp:
+def find_adb():
+    candidates = [
+        Path(os.environ.get("ANDROID_HOME", "")) / "platform-tools" / "adb.exe",
+        Path(os.environ.get("ANDROID_SDK_ROOT", "")) / "platform-tools" / "adb.exe",
+        Path(r"C:\Program Files\BlueStacks_nxt\HD-Adb.exe"),
+        Path(r"C:\Program Files\BlueStacks\HD-Adb.exe"),
+        Path(r"C:\LDPlayer\LDPlayer9\adb.exe"),
+        Path(r"C:\LDPlayer\LDPlayer4.0\adb.exe"),
+        Path(r"C:\Program Files\Nox\bin\nox_adb.exe"),
+    ]
+    from shutil import which
+    found = which("adb") or which("HD-Adb")
+    if found:
+        return Path(found)
+    return next((p for p in candidates if str(p) and p.is_file()), None)
+
+class Nexora:
     def __init__(self, root):
         self.root = root
-        root.title(APP_NAME)
-        root.geometry("1000x680")
-        root.minsize(850, 580)
-        root.configure(bg=BG)
-        self.package = None
-        self.build_ui()
-        self.refresh_status()
+        self.root.title(APP)
+        self.root.geometry("1020x700")
+        self.root.minsize(900, 620)
+        self.root.configure(bg=BG)
+        DATA.mkdir(parents=True, exist_ok=True)
+        APK_DIR.mkdir(parents=True, exist_ok=True)
+        self.settings = self.load_settings()
+        self.adb = Path(self.settings.get("adb_path", "")) if self.settings.get("adb_path") else find_adb()
+        self.apk_path = Path(self.settings["apk_path"]) if self.settings.get("apk_path") else None
+        self.build()
+        self.refresh()
 
-    def build_ui(self):
-        top = tk.Frame(self.root, bg=BG)
-        top.pack(fill="x", padx=30, pady=(24, 12))
-        tk.Label(top, text="NEXORA", fg=WHITE, bg=BG, font=("Segoe UI", 27, "bold")).pack(side="left")
-        tk.Label(top, text="BEDROCK / WINDOWS", fg=BLUE, bg=BG, font=("Segoe UI", 10, "bold")).pack(side="left", padx=16, pady=(12, 0))
-        tk.Label(top, text="PC EDITION • 0.1.0", fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(side="right", pady=16)
+    def load_settings(self):
+        try:
+            return json.loads(CONFIG.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def save_settings(self):
+        self.settings["apk_path"] = str(self.apk_path) if self.apk_path and self.apk_path.exists() else ""
+        self.settings["adb_path"] = str(self.adb) if self.adb and self.adb.exists() else ""
+        CONFIG.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def build(self):
+        head = tk.Frame(self.root, bg=BG)
+        head.pack(fill="x", padx=30, pady=(22, 12))
+        tk.Label(head, text="NEXORA", fg=WHITE, bg=BG, font=("Segoe UI", 28, "bold")).pack(side="left")
+        tk.Label(head, text="BEDROCK • PC EDITION", fg=BLUE, bg=BG, font=("Segoe UI", 10, "bold")).pack(side="left", padx=16, pady=(14, 0))
+        tk.Label(head, text="0.2.0", fg=MUTED, bg=BG, font=("Segoe UI", 10)).pack(side="right", pady=16)
 
         hero = tk.Frame(self.root, bg=PANEL, highlightthickness=1, highlightbackground="#29435D")
-        hero.pack(fill="x", padx=30, pady=14)
-        tk.Label(hero, text="ТВОЙ МИР. ТВОИ ПРАВИЛА.", fg=WHITE, bg=PANEL, font=("Segoe UI", 24, "bold")).pack(anchor="w", padx=28, pady=(25, 4))
-        tk.Label(hero, text="Управляй установленной Minecraft Bedrock Edition из одного места.", fg=MUTED, bg=PANEL, font=("Segoe UI", 11)).pack(anchor="w", padx=28)
-        self.status = tk.Label(hero, text="Проверяем Minecraft...", fg=BLUE, bg=PANEL, font=("Segoe UI", 11, "bold"))
-        self.status.pack(anchor="w", padx=28, pady=(20, 4))
-        self.version = tk.Label(hero, text="Версия: —", fg=MUTED, bg=PANEL, font=("Segoe UI", 10))
-        self.version.pack(anchor="w", padx=28, pady=(0, 20))
-
-        actions = tk.Frame(hero, bg=PANEL)
-        actions.pack(fill="x", padx=28, pady=(0, 26))
-        self.play_btn = tk.Button(actions, text="▶  ИГРАТЬ", command=self.launch_game, bg=BLUE, fg="#071321", activebackground="#78BBFF", relief="flat", font=("Segoe UI", 13, "bold"), padx=30, pady=13, cursor="hand2")
-        self.play_btn.pack(side="left")
-        tk.Button(actions, text="↻  ПРОВЕРИТЬ", command=self.refresh_status, bg=PANEL2, fg=WHITE, activebackground="#29435D", relief="flat", font=("Segoe UI", 10, "bold"), padx=22, pady=13, cursor="hand2").pack(side="left", padx=12)
+        hero.pack(fill="x", padx=30, pady=10)
+        tk.Label(hero, text="ТВОЯ BEDROCK. ТВОЙ ЗАПУСК.", fg=WHITE, bg=PANEL, font=("Segoe UI", 23, "bold")).pack(anchor="w", padx=26, pady=(22, 4))
+        tk.Label(hero, text="Импортируй APK один раз — NEXORA сохранит его и запомнит настройки.", fg=MUTED, bg=PANEL, font=("Segoe UI", 10)).pack(anchor="w", padx=26)
+        self.status = tk.Label(hero, text="Проверяем окружение...", fg=BLUE, bg=PANEL, font=("Segoe UI", 11, "bold"))
+        self.status.pack(anchor="w", padx=26, pady=(18, 3))
+        self.apk_label = tk.Label(hero, text="APK: не выбран", fg=MUTED, bg=PANEL, font=("Segoe UI", 9))
+        self.apk_label.pack(anchor="w", padx=26, pady=(0, 18))
+        row = tk.Frame(hero, bg=PANEL)
+        row.pack(fill="x", padx=26, pady=(0, 24))
+        tk.Button(row, text="▶  УСТАНОВИТЬ И ИГРАТЬ", command=self.install_and_play, bg=BLUE, fg="#071321", activebackground="#78BBFF", relief="flat", font=("Segoe UI", 11, "bold"), padx=22, pady=13).pack(side="left")
+        tk.Button(row, text="＋  ВЫБРАТЬ APK", command=self.import_apk, bg=PANEL2, fg=WHITE, activebackground="#29435D", relief="flat", font=("Segoe UI", 10, "bold"), padx=18, pady=13).pack(side="left", padx=10)
+        tk.Button(row, text="↻  ПРОВЕРИТЬ", command=self.refresh, bg=PANEL2, fg=WHITE, activebackground="#29435D", relief="flat", font=("Segoe UI", 10, "bold"), padx=18, pady=13).pack(side="left")
 
         grid = tk.Frame(self.root, bg=BG)
-        grid.pack(fill="both", expand=True, padx=30, pady=8)
-        self.card(grid, "📦  ДОПОЛНЕНИЯ", "Открыть папки resource_packs и behavior_packs.", "ОТКРЫТЬ ПАПКУ", self.open_addons).pack(side="left", fill="both", expand=True, padx=(0, 8))
-        self.card(grid, "🌐  ОФИЦИАЛЬНАЯ ИГРА", "Установка и обновление через Microsoft Store / Minecraft.", "ОТКРЫТЬ СТРАНИЦУ", self.open_official).pack(side="left", fill="both", expand=True, padx=8)
-        self.card(grid, "⚙  ПАПКА ИГРЫ", "Открыть локальные данные Minecraft, если они доступны.", "ОТКРЫТЬ ДАННЫЕ", self.open_game_data).pack(side="left", fill="both", expand=True, padx=(8, 0))
-        tk.Label(self.root, text="NEXORA — менеджер и лаунчер. Для запуска требуется официально установленная игра и аккаунт с правом доступа.", fg=MUTED, bg=BG, font=("Segoe UI", 8), wraplength=900).pack(side="bottom", pady=18)
+        grid.pack(fill="both", expand=True, padx=30, pady=10)
+        self.card(grid, "🤖  ANDROID-ЭМУЛЯТОР", "Для запуска APK нужен установленный Android-эмулятор с ADB.", "ВЫБРАТЬ ADB.EXE", self.choose_adb).pack(side="left", fill="both", expand=True, padx=(0, 8))
+        self.card(grid, "📁  БИБЛИОТЕКА APK", "Импортированные APK хранятся в папке NEXORA на этом ПК.", "ОТКРЫТЬ БИБЛИОТЕКУ", self.open_library).pack(side="left", fill="both", expand=True, padx=8)
+        self.card(grid, "🌐  MINECRAFT", "Официальная информация об игре и вариантах установки.", "ОТКРЫТЬ САЙТ", lambda: webbrowser.open("https://www.minecraft.net/")).pack(side="left", fill="both", expand=True, padx=(8, 0))
+        self.log = tk.Text(self.root, height=6, bg="#091522", fg=MUTED, insertbackground=WHITE, relief="flat", font=("Consolas", 9), padx=12, pady=10)
+        self.log.pack(fill="x", padx=30, pady=(6, 12))
+        self.log.insert("end", "NEXORA готова. Настройки сохраняются автоматически.\n")
+        self.log.configure(state="disabled")
+        tk.Label(self.root, text="APK запускается через установленный Android-эмулятор. NEXORA не содержит Minecraft и не обходит авторизацию или лицензию.", fg=MUTED, bg=BG, font=("Segoe UI", 8), wraplength=950).pack(pady=(0, 14))
+        self.update_apk_label()
 
     def card(self, parent, title, desc, button, command):
         box = tk.Frame(parent, bg=PANEL, highlightthickness=1, highlightbackground="#29435D", padx=18, pady=18)
         tk.Label(box, text=title, fg=WHITE, bg=PANEL, font=("Segoe UI", 12, "bold")).pack(anchor="w")
         tk.Label(box, text=desc, fg=MUTED, bg=PANEL, font=("Segoe UI", 9), wraplength=220, justify="left").pack(anchor="w", pady=(12, 20))
-        tk.Button(box, text=button, command=command, bg=PANEL2, fg=BLUE, activebackground="#29435D", relief="flat", font=("Segoe UI", 9, "bold"), padx=12, pady=10, cursor="hand2").pack(anchor="w", side="bottom")
+        tk.Button(box, text=button, command=command, bg=PANEL2, fg=BLUE, activebackground="#29435D", relief="flat", font=("Segoe UI", 9, "bold"), padx=12, pady=10).pack(anchor="w", side="bottom")
         return box
 
-    def powershell(self, command):
-        return subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    def write_log(self, line):
+        self.log.configure(state="normal")
+        self.log.insert("end", line + "\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
 
-    def refresh_status(self):
+    def update_apk_label(self):
+        if self.apk_path and self.apk_path.exists():
+            self.apk_label.config(text=f"APK: {self.apk_path.name}  •  {self.apk_path.stat().st_size // (1024*1024)} MB")
+        else:
+            self.apk_label.config(text="APK: не выбран")
+
+    def import_apk(self):
+        chosen = filedialog.askopenfilename(title="Выбери Android APK", filetypes=[("Android APK", "*.apk")])
+        if not chosen:
+            return
+        src = Path(chosen)
+        target = APK_DIR / src.name
         try:
-            result = self.powershell("Get-AppxPackage -Name Microsoft.MinecraftUWP | Select-Object -First 1 -ExpandProperty PackageFullName")
-            name = result.stdout.strip()
-            if name:
-                self.package = name
-                self.status.config(text="●  MINECRAFT BEDROCK НАЙДЕНА", fg=GREEN)
-                self.version.config(text="Пакет: " + name)
-                self.play_btn.config(state="normal")
-            else:
-                self.package = None
-                self.status.config(text="●  MINECRAFT НЕ НАЙДЕНА", fg="#FFB86B")
-                self.version.config(text="Установи игру официальным способом, затем нажми «Проверить».")
-                self.play_btn.config(state="disabled")
+            if src.resolve() != target.resolve():
+                if target.exists():
+                    target.unlink()
+                shutil.copy2(src, target)
+            self.apk_path = target
+            self.save_settings()
+            self.update_apk_label()
+            self.write_log(f"APK сохранён в библиотеке: {target.name}")
+            messagebox.showinfo(APP, "APK скопирован в библиотеку NEXORA. Повторно выбирать его не потребуется.")
         except Exception as exc:
-            self.status.config(text="Не удалось проверить установку", fg="#FFB86B")
-            self.version.config(text=str(exc))
-            self.play_btn.config(state="disabled")
+            messagebox.showerror(APP, f"Не удалось сохранить APK: {exc}")
 
-    def launch_game(self):
-        if not self.package:
-            messagebox.showinfo(APP_NAME, "Сначала установи Minecraft Bedrock официально.")
+    def choose_adb(self):
+        chosen = filedialog.askopenfilename(title="Выбери adb.exe эмулятора", filetypes=[("ADB executable", "*.exe")])
+        if chosen:
+            self.adb = Path(chosen)
+            self.save_settings()
+            self.refresh()
+
+    def adb_run(self, *args, timeout=90):
+        if not self.adb or not self.adb.exists():
+            raise RuntimeError("ADB не найден. Установи Android-эмулятор и укажи его adb.exe.")
+        return subprocess.run([str(self.adb), *args], capture_output=True, text=True, timeout=timeout,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def refresh(self):
+        self.adb = self.adb if self.adb and self.adb.exists() else find_adb()
+        if self.adb:
+            try:
+                result = self.adb_run("devices", timeout=15)
+                devices = [line.split()[0] for line in result.stdout.splitlines()[1:] if "\tdevice" in line]
+                self.status.config(text=f"●  ADB НАЙДЕН • УСТРОЙСТВ: {len(devices)}", fg=GREEN if devices else "#FFB86B")
+                self.write_log(f"ADB: {self.adb} | активных устройств: {len(devices)}")
+            except Exception as exc:
+                self.status.config(text="ADB найден, но не отвечает", fg="#FFB86B")
+                self.write_log(str(exc))
+        else:
+            self.status.config(text="●  ANDROID-ЭМУЛЯТОР / ADB НЕ НАЙДЕН", fg="#FFB86B")
+        self.save_settings()
+        self.update_apk_label()
+
+    def install_and_play(self):
+        if not self.apk_path or not self.apk_path.exists():
+            messagebox.showwarning(APP, "Сначала выбери APK-файл.")
+            return
+        if not self.adb or not self.adb.exists():
+            messagebox.showwarning(APP, "Установи Android-эмулятор (например, Android Studio Emulator, BlueStacks или LDPlayer), затем укажи его adb.exe.")
+            self.choose_adb()
             return
         try:
-            subprocess.Popen(["explorer.exe", "shell:AppsFolder\\Microsoft.MinecraftUWP_8wekyb3d8bbwe!App"])
+            self.status.config(text="Устанавливаем APK в эмулятор...", fg=BLUE)
+            self.root.update_idletasks()
+            devices_result = self.adb_run("devices", timeout=15)
+            devices = [line.split()[0] for line in devices_result.stdout.splitlines()[1:] if "\tdevice" in line]
+            if not devices:
+                raise RuntimeError("Эмулятор не запущен или не подключён к ADB. Запусти виртуальное устройство и нажми «Проверить».")
+            install = self.adb_run("-s", devices[0], "install", "-r", str(self.apk_path), timeout=240)
+            self.write_log(install.stdout.strip() or install.stderr.strip())
+            if install.returncode != 0 or "Success" not in install.stdout:
+                raise RuntimeError(install.stderr or install.stdout or "Установка APK завершилась ошибкой.")
+            launch = self.adb_run("-s", devices[0], "shell", "monkey", "-p", ANDROID_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1", timeout=30)
+            self.write_log(launch.stdout.strip() or launch.stderr.strip())
+            if launch.returncode != 0:
+                raise RuntimeError("APK установился, но запуск Minecraft не удался. Проверь, что внутри APK действительно Minecraft Bedrock (com.mojang.minecraftpe).")
+            self.status.config(text="●  APK УСТАНОВЛЕН И ЗАПУЩЕН", fg=GREEN)
+            self.write_log("Запуск отправлен в Android-эмулятор.")
         except Exception as exc:
-            messagebox.showerror(APP_NAME, "Не удалось открыть игру:\n" + str(exc))
+            self.status.config(text="Не удалось запустить APK", fg="#FFB86B")
+            self.write_log(f"Ошибка: {exc}")
+            messagebox.showerror(APP, str(exc))
 
-    def open_official(self):
-        webbrowser.open(STORE_URL)
-
-    def open_game_data(self):
-        path = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages" / "Microsoft.MinecraftUWP_8wekyb3d8bbwe" / "LocalState"
-        path.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(path))
-
-    def open_addons(self):
-        base = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages" / "Microsoft.MinecraftUWP_8wekyb3d8bbwe" / "LocalState" / "games" / "com.mojang"
-        (base / "resource_packs").mkdir(parents=True, exist_ok=True)
-        (base / "behavior_packs").mkdir(parents=True, exist_ok=True)
-        os.startfile(str(base))
+    def open_library(self):
+        os.startfile(str(APK_DIR))
 
 if __name__ == "__main__":
     root = tk.Tk()
-    NexoraApp(root)
+    Nexora(root)
     root.mainloop()
