@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.*
+import android.text.Editable
+import android.text.TextWatcher
 import android.content.res.ColorStateList
 import com.google.android.material.button.MaterialButton
 import java.io.File
@@ -155,10 +157,33 @@ class MainActivity : Activity() {
         addHeading(title, "Локальные файлы и управление библиотекой.")
         body.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() })
         val files = importedFiles().filter { extensions.contains(it.extension.lowercase()) }
-        body.addView(text("${files.size} ФАЙЛ(ОВ)", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(6)) })
-        showFiles(files)
+        val count = text("${files.size} ФАЙЛ(ОВ)", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(6)) }
+        body.addView(count)
+        val search = EditText(this).apply {
+            hint = "⌕  Поиск по названию..."
+            setSingleLine(true); textSize = 13f
+            setTextColor(pale); setHintTextColor(muted)
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(13), dp(3), dp(13), dp(3))
+        }
+        body.addView(search, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(9) })
+        val results = vertical()
+        body.addView(results)
+        fun updateResults(query: String) {
+            results.removeAllViews()
+            val filtered = files.filter { it.name.contains(query.trim(), ignoreCase = true) }
+            count.text = "${filtered.size} ФАЙЛ(ОВ)"
+            showFiles(filtered, results)
+        }
+        updateResults("")
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { updateResults(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) {}
+        })
     }
-    private fun showFiles(files: List<File>) {
+
+    private fun showFiles(files: List<File>, container: LinearLayout = body) {
         if (files.isEmpty()) {
             val empty = vertical().apply {
                 gravity = Gravity.CENTER
@@ -176,7 +201,7 @@ class MainActivity : Activity() {
             row.addView(action(if (isFavorite(file)) "★" else "☆") { toggleFavorite(file); render() })
             row.addView(action("ОТКРЫТЬ") { openInMinecraft(file) })
             row.addView(action("×") { confirmDelete(file) })
-            body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
     }
 
