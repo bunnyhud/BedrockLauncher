@@ -81,7 +81,7 @@ class MainActivity : Activity() {
 
         val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, dp(12), 0, dp(8)) }
         val nav = horizontal()
-        listOf("ОБЗОР", "СБОРКИ", "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "КАТАЛОГ", "ВЕРСИИ", "НАСТРОЙКИ").forEach { item ->
+        listOf("ОБЗОР", "СБОРКИ", "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "КАТАЛОГ", "ИЗБРАННОЕ", "ВЕРСИИ", "НАСТРОЙКИ").forEach { item ->
             val selected = tab == item
             nav.addView(TextView(this).apply {
                 text = item; textSize = 11f; typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -104,6 +104,7 @@ class MainActivity : Activity() {
             "МИРЫ" -> library("МИРЫ", listOf("mcworld"))
             "СКИНЫ" -> library("СКИНЫ", listOf("png"))
             "КАТАЛОГ" -> catalog()
+            "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
             "НАСТРОЙКИ" -> settings()
         }
@@ -164,6 +165,7 @@ class MainActivity : Activity() {
             info.addView(text(file.name, 13f, pale, true))
             info.addView(text("${file.extension.uppercase()}  •  ${formatSize(file.length())}", 10f, muted))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(action(if (isFavorite(file)) "★" else "☆") { toggleFavorite(file); render() })
             row.addView(action("ОТКРЫТЬ") { openInMinecraft(file) })
             row.addView(action("×") { confirmDelete(file) })
             body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
@@ -250,6 +252,25 @@ class MainActivity : Activity() {
                 runOnUiThread { busy = false; toast(e.message ?: "Не удалось скачать файл") }
             }
         }.start()
+    }
+
+    private fun isFavorite(file: File): Boolean =
+        getSharedPreferences("nexora_library", MODE_PRIVATE).getStringSet("favorites", emptySet())?.contains(file.name) == true
+
+    private fun toggleFavorite(file: File) {
+        val prefs = getSharedPreferences("nexora_library", MODE_PRIVATE)
+        val items = prefs.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (!items.add(file.name)) items.remove(file.name)
+        prefs.edit().putStringSet("favorites", items).apply()
+        toast(if (file.name in items) "Добавлено в избранное" else "Удалено из избранного")
+    }
+
+    private fun favorites() {
+        addHeading("ИЗБРАННОЕ", "Быстрый доступ к любимым дополнениям, мирам и скинам.")
+        val names = getSharedPreferences("nexora_library", MODE_PRIVATE).getStringSet("favorites", emptySet()) ?: emptySet()
+        val files = importedFiles().filter { it.name in names }
+        showFiles(files)
+        if (files.isEmpty()) body.addView(text("Нажимай ☆ рядом с файлом, чтобы добавить его сюда.", 12f, muted))
     }
 
     private fun versions() {
