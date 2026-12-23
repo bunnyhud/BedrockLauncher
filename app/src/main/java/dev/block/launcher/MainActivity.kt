@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         header.addView(avatar)
         val brand = vertical().apply { setPadding(dp(12), 0, 0, 0) }
         brand.addView(text("NEXORA BEDROCK", 25f, pale, true))
-        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.5.0", 10f, muted, true))
+        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.6.0", 10f, muted, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
         status.background = getDrawable(R.drawable.nexora_glass)
@@ -330,7 +330,7 @@ class MainActivity : Activity() {
     }
 
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.5.0")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.6.0")
         val box = vertical()
         box.addView(text("Minecraft: ${version() ?: "не найден"}", 14f, pale, true))
         box.addView(text("Хранилище: внутренняя библиотека приложения", 12f, muted))
