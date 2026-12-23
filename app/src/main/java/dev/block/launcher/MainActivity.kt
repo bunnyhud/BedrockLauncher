@@ -116,7 +116,21 @@ class MainActivity : Activity() {
         navItems.forEach { (item, symbol) ->
             val selected = tab == item
             navList.addView(TextView(this).apply {
-                text = "$symbol\n$item"
+                text = "$symbol\n" + when (item) {
+                    "ОБЗОР" -> "Главная"
+                    "ДОПОЛНЕНИЯ" -> "Моды"
+                    "СКИНЫ" -> "Скины"
+                    "СЕРВЕРЫ" -> "Серверы"
+                    "НАСТРОЙКИ" -> "Настройки"
+                    "СБОРКИ" -> "Сборки"
+                    "РЕСУРСЫ" -> "Ресурсы"
+                    "МИРЫ" -> "Миры"
+                    "КАТАЛОГ" -> "Каталог"
+                    "ИЗБРАННОЕ" -> "Избранное"
+                    "ВЕРСИИ" -> "Версии"
+                    "JAVA" -> "Java"
+                    else -> item
+                }
                 textSize = 9f
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                 setTextColor(if (selected) Color.WHITE else muted)
@@ -139,11 +153,12 @@ class MainActivity : Activity() {
             background = shape(Color.argb(190, 16, 31, 49), Color.argb(130, 77, 166, 255), 22)
             setPadding(dp(7), dp(4), dp(13), dp(4))
         }
-        profile.addView(TextView(this).apply {
-            text = "N"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        profile.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_avatar_pixel)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             background = shape(Color.rgb(54, 100, 174), Color.rgb(120, 194, 255), 30)
-        }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(8) })
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(8) })
         profile.addView(text("Игрок NEXORA", 12f, Color.WHITE, true))
         topBar.addView(profile)
         topBar.addView(text(if (version() == null) "  • OFFLINE" else "  • MINECRAFT ${version()}", 10f, green, true))
