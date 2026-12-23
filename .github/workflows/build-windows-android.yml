@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STRINGS="upstream/app/src/main/res/values/strings.xml"
+          STRINGS="upstream/app/app/src/main/res/values/strings.xml"
           grep -q '<string name="app_name">Winlator</string>' "$STRINGS"
           sed -i 's/<string name="app_name">Winlator<\/string>/<string name="app_name">NEXORA WINDOWS<\/string>/' "$STRINGS"
       - name: Build Android APK
