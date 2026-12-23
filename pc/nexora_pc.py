@@ -19,11 +19,15 @@ def find_adb():
     candidates = [
         Path(os.environ.get("ANDROID_HOME", "")) / "platform-tools" / "adb.exe",
         Path(os.environ.get("ANDROID_SDK_ROOT", "")) / "platform-tools" / "adb.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk" / "platform-tools" / "adb.exe",
+        Path(os.environ.get("USERPROFILE", "")) / "AppData" / "Local" / "Android" / "Sdk" / "platform-tools" / "adb.exe",
         Path(r"C:\Program Files\BlueStacks_nxt\HD-Adb.exe"),
         Path(r"C:\Program Files\BlueStacks\HD-Adb.exe"),
         Path(r"C:\LDPlayer\LDPlayer9\adb.exe"),
         Path(r"C:\LDPlayer\LDPlayer4.0\adb.exe"),
         Path(r"C:\Program Files\Nox\bin\nox_adb.exe"),
+        Path(r"C:\Program Files\Microvirt\MEmu\adb.exe"),
+        Path(r"C:\Program Files\Genymobile\Genymotion\tools\adb.exe"),
     ]
     from shutil import which
     found = which("adb") or which("HD-Adb")
@@ -129,7 +133,7 @@ class Nexora:
             messagebox.showerror(APP, f"Не удалось сохранить APK: {exc}")
 
     def choose_adb(self):
-        chosen = filedialog.askopenfilename(title="Выбери adb.exe эмулятора", filetypes=[("ADB executable", "*.exe")])
+        chosen = filedialog.askopenfilename(title="Выбери adb.exe эмулятора", initialdir=str(self.adb.parent) if self.adb and self.adb.exists() else str(Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Android" / "Sdk" / "platform-tools"), filetypes=[("ADB executable", "*.exe")])
         if chosen:
             self.adb = Path(chosen)
             self.save_settings()
@@ -162,8 +166,8 @@ class Nexora:
             messagebox.showwarning(APP, "Сначала выбери APK-файл.")
             return
         if not self.adb or not self.adb.exists():
-            messagebox.showwarning(APP, "Установи Android-эмулятор (например, Android Studio Emulator, BlueStacks или LDPlayer), затем укажи его adb.exe.")
-            self.choose_adb()
+            messagebox.showwarning(APP, "NEXORA не нашла ADB. APK уже сохранён, но для запуска нужен установленный и запущенный Android-эмулятор (Android Studio Emulator, BlueStacks или LDPlayer).\n\nУстанови/запусти эмулятор, затем нажми «ВЫБРАТЬ ADB.EXE» и укажи adb.exe в папке эмулятора. Окно выбора файла больше не будет открываться само.")
+            self.write_log("Запуск остановлен: ADB не найден. Выбери adb.exe вручную после запуска эмулятора.")
             return
         try:
             self.status.config(text="Устанавливаем APK в эмулятор...", fg=BLUE)
