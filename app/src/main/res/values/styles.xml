@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nexora" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#5BAE40</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#A6BEA3</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#131B14</item>
+        <item name="android:statusBarColor">#131B14</item>
+        <item name="android:windowBackground">#131B14</item>
+    </style>
+</resources>
