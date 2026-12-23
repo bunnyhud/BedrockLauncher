@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 from pathlib import Path
 import webbrowser
+import threading
+import time
 
 APP = "NEXORA BEDROCK PC"
 BG, PANEL, PANEL2, BLUE = "#0D1B2B", "#14263A", "#1A3048", "#4DA6FF"
@@ -14,11 +16,33 @@ DATA = Path(os.environ.get("APPDATA", str(Path.home()))) / "NEXORA BEDROCK PC"
 APK_DIR = DATA / "library"
 CONFIG = DATA / "settings.json"
 ANDROID_PACKAGE = "com.mojang.minecraftpe"
+AVD_NAME = "NEXORA_BEDROCK"
+SYSTEM_IMAGE = "system-images;android-35;google_apis_playstore;x86_64"
+SDK_PACKAGES = ["platform-tools", "emulator", SYSTEM_IMAGE]
+SDK_URL = "https://developer.android.com/studio"
+
+def find_sdk_root():
+    candidates = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT"),
+                  str(Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk"),
+                  r"C:\Android\Sdk"]
+    for value in candidates:
+        if value and Path(value).is_dir():
+            return Path(value)
+    return None
+
+def find_sdk_tool(sdk_root, tool):
+    if not sdk_root:
+        return None
+    candidates = [sdk_root / "cmdline-tools" / "latest" / "bin" / (tool + ".bat"),
+                  sdk_root / "cmdline-tools" / "bin" / (tool + ".bat"),
+                  sdk_root / "tools" / "bin" / (tool + ".bat")]
+    return next((p for p in candidates if p.is_file()), None)
 
 def find_adb():
     candidates = [
         Path(os.environ.get("ANDROID_HOME", "")) / "platform-tools" / "adb.exe",
         Path(os.environ.get("ANDROID_SDK_ROOT", "")) / "platform-tools" / "adb.exe",
+        (find_sdk_root() or Path("__missing_sdk__")) / "platform-tools" / "adb.exe",
         Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk" / "platform-tools" / "adb.exe",
         Path(os.environ.get("USERPROFILE", "")) / "AppData" / "Local" / "Android" / "Sdk" / "platform-tools" / "adb.exe",
         Path(r"C:\Program Files\BlueStacks_nxt\HD-Adb.exe"),
@@ -45,6 +69,11 @@ class Nexora:
         DATA.mkdir(parents=True, exist_ok=True)
         APK_DIR.mkdir(parents=True, exist_ok=True)
         self.settings = self.load_settings()
+        self.sdk_root = find_sdk_root()
+        self.sdkmanager = find_sdk_tool(self.sdk_root, "sdkmanager")
+        self.avdmanager = find_sdk_tool(self.sdk_root, "avdmanager")
+        self.emulator = (self.sdk_root / "emulator" / "emulator.exe") if self.sdk_root else None
+        self.runtime_busy = False
         self.adb = Path(self.settings.get("adb_path", "")) if self.settings.get("adb_path") else find_adb()
         self.apk_path = Path(self.settings["apk_path"]) if self.settings.get("apk_path") else None
         self.build()
@@ -66,7 +95,7 @@ class Nexora:
         head.pack(fill="x", padx=30, pady=(22, 12))
         tk.Label(head, text="NEXORA", fg=WHITE, bg=BG, font=("Segoe UI", 28, "bold")).pack(side="left")
         tk.Label(head, text="BEDROCK • PC EDITION", fg=BLUE, bg=BG, font=("Segoe UI", 10, "bold")).pack(side="left", padx=16, pady=(14, 0))
-        tk.Label(head, text="0.2.0", fg=MUTED, bg=BG, font=("Segoe UI", 10)).pack(side="right", pady=16)
+        tk.Label(head, text="0.3.0", fg=MUTED, bg=BG, font=("Segoe UI", 10)).pack(side="right", pady=16)
 
         hero = tk.Frame(self.root, bg=PANEL, highlightthickness=1, highlightbackground="#29435D")
         hero.pack(fill="x", padx=30, pady=10)
@@ -84,14 +113,14 @@ class Nexora:
 
         grid = tk.Frame(self.root, bg=BG)
         grid.pack(fill="both", expand=True, padx=30, pady=10)
-        self.card(grid, "🤖  ANDROID-ЭМУЛЯТОР", "Для запуска APK нужен установленный Android-эмулятор с ADB.", "ВЫБРАТЬ ADB.EXE", self.choose_adb).pack(side="left", fill="both", expand=True, padx=(0, 8))
+        self.card(grid, "🤖  ANDROID-СРЕДА NEXORA", "NEXORA может подготовить Android Emulator через Android SDK и запускать его сама.", "ПОДГОТОВИТЬ СРЕДУ", self.prepare_runtime).pack(side="left", fill="both", expand=True, padx=(0, 8))
         self.card(grid, "📁  БИБЛИОТЕКА APK", "Импортированные APK хранятся в папке NEXORA на этом ПК.", "ОТКРЫТЬ БИБЛИОТЕКУ", self.open_library).pack(side="left", fill="both", expand=True, padx=8)
         self.card(grid, "🌐  MINECRAFT", "Официальная информация об игре и вариантах установки.", "ОТКРЫТЬ САЙТ", lambda: webbrowser.open("https://www.minecraft.net/")).pack(side="left", fill="both", expand=True, padx=(8, 0))
         self.log = tk.Text(self.root, height=6, bg="#091522", fg=MUTED, insertbackground=WHITE, relief="flat", font=("Consolas", 9), padx=12, pady=10)
         self.log.pack(fill="x", padx=30, pady=(6, 12))
         self.log.insert("end", "NEXORA готова. Настройки сохраняются автоматически.\n")
         self.log.configure(state="disabled")
-        tk.Label(self.root, text="APK запускается через установленный Android-эмулятор. NEXORA не содержит Minecraft и не обходит авторизацию или лицензию.", fg=MUTED, bg=BG, font=("Segoe UI", 8), wraplength=950).pack(pady=(0, 14))
+        tk.Label(self.root, text="Первичная Android-среда загружается отдельно (несколько ГБ); нужна аппаратная виртуализация. NEXORA управляет запуском. Minecraft и лицензия в комплект не входят.", fg=MUTED, bg=BG, font=("Segoe UI", 8), wraplength=950).pack(pady=(0, 14))
         self.update_apk_label()
 
     def card(self, parent, title, desc, button, command):
@@ -132,6 +161,101 @@ class Nexora:
         except Exception as exc:
             messagebox.showerror(APP, f"Не удалось сохранить APK: {exc}")
 
+
+    def prepare_runtime(self):
+        if self.runtime_busy:
+            return
+        self.sdk_root = find_sdk_root()
+        self.sdkmanager = find_sdk_tool(self.sdk_root, "sdkmanager")
+        self.avdmanager = find_sdk_tool(self.sdk_root, "avdmanager")
+        self.emulator = (self.sdk_root / "emulator" / "emulator.exe") if self.sdk_root else None
+        if not self.sdkmanager or not self.avdmanager:
+            messagebox.showinfo(APP, "На этом ПК не найден Android SDK с Command-line Tools. Для первой настройки установи Android Studio с официального сайта, открой её один раз и установи Android SDK Command-line Tools. После этого вернись в NEXORA и нажми «Подготовить среду».")
+            webbrowser.open(SDK_URL)
+            return
+        if not messagebox.askyesno(APP, "NEXORA загрузит Android Emulator, Platform Tools и образ Android 15 с Google Play (несколько гигабайт). Перед установкой потребуется принять лицензии Android SDK. Нужна аппаратная виртуализация (WHPX/Hyper-V). Продолжить?"):
+            return
+        self.runtime_busy = True
+        self.status.config(text="ГОТОВИМ ANDROID-СРЕДУ…", fg=BLUE)
+        threading.Thread(target=self.runtime_setup_worker, daemon=True).start()
+
+    def sdk_command(self, tool, args, input_text=None, timeout=7200):
+        env = os.environ.copy()
+        java = shutil.which("java")
+        java_candidates = [
+            Path(os.environ.get("JAVA_HOME", "")) / "bin" / "java.exe",
+            Path(r"C:\Program Files\Android\Android Studio\jbr\bin\java.exe"),
+            Path(r"C:\Program Files\Android\Android Studio\jre\bin\java.exe"),
+        ]
+        java_path = next((p for p in java_candidates if str(p) and p.is_file()), None)
+        if java_path:
+            env["JAVA_HOME"] = str(java_path.parent.parent)
+            env["PATH"] = str(java_path.parent) + os.pathsep + env.get("PATH", "")
+        elif not java:
+            raise RuntimeError("Для Android SDK нужен Java Runtime. Установи Android Studio (она включает Java), затем повтори настройку.")
+        command = '"' + str(tool) + '" --sdk_root="' + str(self.sdk_root) + '" ' + " ".join(args)
+        result = subprocess.run(["cmd.exe", "/d", "/s", "/c", command], input=input_text, capture_output=True, text=True, timeout=timeout, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode != 0:
+            raise RuntimeError((result.stderr or result.stdout or "Команда Android SDK завершилась ошибкой.")[-2500:])
+        return result.stdout
+
+    def runtime_setup_worker(self):
+        try:
+            self.runtime_log("Android SDK: принимаем лицензии после подтверждения пользователя…")
+            self.sdk_command(self.sdkmanager, ["--licenses"], input_text=("y\n" * 40), timeout=600)
+            self.set_runtime_status("ЗАГРУЖАЕМ ANDROID EMULATOR…")
+            self.runtime_log("Загрузка Emulator, Platform Tools и Google Play system image. Это может занять время.")
+            self.sdk_command(self.sdkmanager, ["--install"] + ['"' + p + '"' for p in SDK_PACKAGES], timeout=7200)
+            self.emulator = self.sdk_root / "emulator" / "emulator.exe"
+            self.adb = self.sdk_root / "platform-tools" / "adb.exe"
+            if not self.emulator.is_file() or not self.adb.is_file():
+                raise RuntimeError("Android SDK загрузился не полностью: не найдены emulator.exe или adb.exe.")
+            avds = subprocess.run([str(self.emulator), "-list-avds"], capture_output=True, text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.splitlines()
+            if AVD_NAME not in avds:
+                self.set_runtime_status("СОЗДАЁМ УСТРОЙСТВО NEXORA…")
+                self.sdk_command(self.avdmanager, ["create", "avd", "-n", AVD_NAME, "-k", '"' + SYSTEM_IMAGE + '"', "-d", "pixel_6"], input_text="no\n", timeout=300)
+            self.set_runtime_status("ЗАПУСКАЕМ ANDROID…")
+            subprocess.Popen([str(self.emulator), "-avd", AVD_NAME, "-gpu", "auto"], creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+            self.runtime_log("Виртуальное устройство запущено. Ожидаем загрузку Android…")
+            device = None
+            for _ in range(240):
+                time.sleep(3)
+                state = subprocess.run([str(self.adb), "devices"], capture_output=True, text=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+                device = next((line.split()[0] for line in state.splitlines() if line.startswith("emulator-") and "\tdevice" in line), None)
+                if device:
+                    prop = subprocess.run([str(self.adb), "-s", device, "shell", "getprop", "sys.boot_completed"], capture_output=True, text=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    if prop.stdout.strip() == "1":
+                        break
+                    device = None
+            if not device:
+                raise RuntimeError("Android Emulator не загрузился за 12 минут. Проверь виртуализацию Windows (WHPX/Hyper-V), BIOS и драйвер видеокарты.")
+            self.settings["adb_path"] = str(self.adb)
+            self.save_settings()
+            self.runtime_log("Android готов. NEXORA подключилась к виртуальному устройству.")
+            if self.apk_path and self.apk_path.exists():
+                self.set_runtime_status("УСТАНАВЛИВАЕМ APK…")
+                install = subprocess.run([str(self.adb), "-s", device, "install", "-r", str(self.apk_path)], capture_output=True, text=True, timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if install.returncode != 0 or "Success" not in install.stdout:
+                    raise RuntimeError(install.stderr or install.stdout or "Не удалось установить APK.")
+                launch = subprocess.run([str(self.adb), "-s", device, "shell", "monkey", "-p", ANDROID_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"], capture_output=True, text=True, timeout=45, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if launch.returncode != 0:
+                    raise RuntimeError("APK установлен, но не запустился. Проверь пакет com.mojang.minecraftpe и совместимость APK с образом Android x86_64.")
+                self.runtime_log("APK установлен и запуск отправлен.")
+            self.set_runtime_status("● ANDROID-СРЕДА ГОТОВА", GREEN)
+            self.root.after(0, self.refresh)
+        except Exception as exc:
+            self.runtime_log("Ошибка подготовки Android: " + str(exc))
+            self.set_runtime_status("НЕ УДАЛОСЬ ПОДГОТОВИТЬ ANDROID", "#FFB86B")
+            self.root.after(0, lambda err=str(exc): messagebox.showerror(APP, err))
+        finally:
+            self.runtime_busy = False
+
+    def set_runtime_status(self, message, color=BLUE):
+        self.root.after(0, lambda: self.status.config(text=message, fg=color))
+
+    def runtime_log(self, message):
+        self.root.after(0, lambda: self.write_log(message))
+
     def choose_adb(self):
         chosen = filedialog.askopenfilename(title="Выбери adb.exe эмулятора", initialdir=str(self.adb.parent) if self.adb and self.adb.exists() else str(Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Android" / "Sdk" / "platform-tools"), filetypes=[("ADB executable", "*.exe")])
         if chosen:
@@ -166,8 +290,12 @@ class Nexora:
             messagebox.showwarning(APP, "Сначала выбери APK-файл.")
             return
         if not self.adb or not self.adb.exists():
-            messagebox.showwarning(APP, "NEXORA не нашла ADB. APK уже сохранён, но для запуска нужен установленный и запущенный Android-эмулятор (Android Studio Emulator, BlueStacks или LDPlayer).\n\nУстанови/запусти эмулятор, затем нажми «ВЫБРАТЬ ADB.EXE» и укажи adb.exe в папке эмулятора. Окно выбора файла больше не будет открываться само.")
-            self.write_log("Запуск остановлен: ADB не найден. Выбери adb.exe вручную после запуска эмулятора.")
+            if self.sdkmanager and self.avdmanager:
+                if messagebox.askyesno(APP, "Android-среда ещё не подготовлена. Настроить её автоматически внутри NEXORA? Потребуется загрузить несколько гигабайт."):
+                    self.prepare_runtime()
+                return
+            messagebox.showwarning(APP, "Android-среда не найдена. Нажми «ПОДГОТОВИТЬ СРЕДУ» в карточке NEXORA. Если Android SDK ещё не установлен, NEXORA откроет официальную страницу установки.")
+            self.write_log("Запуск остановлен: Android Runtime ещё не настроен.")
             return
         try:
             self.status.config(text="Устанавливаем APK в эмулятор...", fg=BLUE)
