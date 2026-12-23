@@ -23,8 +23,8 @@ class MainActivity : Activity() {
     private var tab = "ОБЗОР"
     private var busy = false
     private val bg = Color.rgb(19, 27, 20)
-    private val surface = Color.rgb(34, 47, 35)
-    private val surface2 = Color.rgb(43, 59, 43)
+    private val surface = Color.argb(205, 34, 55, 39)
+    private val surface2 = Color.argb(220, 43, 65, 46)
     private val green = Color.rgb(91, 174, 64)
     private val pale = Color.rgb(224, 239, 218)
     private val muted = Color.rgb(166, 190, 163)
@@ -67,7 +67,7 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val root = vertical().apply { setBackgroundColor(bg); setPadding(dp(18), dp(10), dp(18), dp(10)); fitsSystemWindows = true }
+        val root = vertical().apply { setBackgroundResource(R.drawable.nexora_background); setPadding(dp(18), dp(10), dp(18), dp(10)); fitsSystemWindows = true }
         val header = horizontal()
         val avatar = FrameLayout(this).apply {
             background = shape(Color.rgb(45, 91, 43), green, 12)
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.5.0", 10f, muted, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
-        status.background = shape(surface, border, 7)
+        status.background = getDrawable(R.drawable.nexora_glass)
         status.setPadding(dp(12), dp(9), dp(12), dp(9))
         header.addView(status)
         root.addView(header)
@@ -123,14 +123,14 @@ class MainActivity : Activity() {
         body.addView(text(subtitle, 12f, muted))
     }
     private fun card(content: LinearLayout) {
-        content.background = shape(surface, border, 10)
+        content.background = getDrawable(R.drawable.nexora_glass)\n        content.elevation = dp(4).toFloat()
         content.setPadding(dp(13), dp(10), dp(13), dp(10))
         body.addView(content, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
     private fun overview() {
         addHeading("ТВОЯ БИБЛИОТЕКА MINECRAFT", "Управляй дополнениями, мирами и файлами в одном месте.")
         val hero = vertical()
-        hero.addView(text("СОЗДАЙ СВОЙ МИР", 19f, Color.WHITE, true))
+        hero.addView(text("ТВОЙ MINECRAFT. ТВОИ ПРАВИЛА.", 19f, Color.WHITE, true))\n        hero.addView(text("ТВОЯ ПРИКЛЮЧЕНЧЕСКАЯ БИБЛИОТЕКА", 10f, green, true))
         hero.addView(text("Импортируй .mcpack, .mcaddon, .mcworld и PNG-скины. Файлы сохраняются в библиотеке лаунчера.", 12f, pale))
         val buttons = horizontal()
         buttons.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
