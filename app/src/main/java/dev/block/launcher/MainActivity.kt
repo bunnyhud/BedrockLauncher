@@ -221,7 +221,7 @@ class MainActivity : Activity() {
     }
     private fun overview() {
         val hero = FrameLayout(this).apply {
-            background = getDrawable(R.drawable.nexora_background)
+            background = getDrawable(R.drawable.nexora_hero)
             clipToOutline = true
             elevation = dp(5).toFloat()
         }
