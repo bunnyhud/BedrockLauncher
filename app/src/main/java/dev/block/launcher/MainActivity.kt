@@ -248,17 +248,197 @@ class MainActivity : Activity() {
         }
     }
 
+    private var bedrockQuery = ""
+    private var bedrockCategory = 0
+    private var bedrockPage = 1
+    private var bedrockLoading = false
+    private var bedrockList: LinearLayout? = null
+    private var bedrockStatus: TextView? = null
+    private val bedrockCats = listOf("ВСЁ", "АДДОНЫ", "КАРТЫ", "ТЕКСТУРЫ", "СКИНЫ")
+    private val bedrockIds = listOf(0, 1, 2, 3, 6)
+
     private fun catalog() {
-        addHeading("ЦЕНТР ЗАГРУЗОК", "Добавляй файлы с сайтов по прямой ссылке, не выходя из NEXORA.")
-        val info = vertical()
-        info.addView(text("ЦЕНТР ЗАГРУЗОК", 17f, Color.WHITE, true))
-        info.addView(text("Вставь прямую HTTPS-ссылку на файл с любого сайта. Файл появится в библиотеке; игровые пакеты можно передать в Minecraft, остальные типы будут храниться как файлы.", 12f, pale))
-        info.addView(action("＋ СКАЧАТЬ ПО ССЫЛКЕ", true) { downloadDialog() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
-        card(info)
-        body.addView(text("МОЯ БИБЛИОТЕКА ЗАГРУЗОК", 15f, pale, true).apply { setPadding(0, dp(5), 0, dp(6)) })
-        showFiles(importedFiles().filter { it.extension.lowercase() in listOf("mcpack", "mcaddon", "mcworld", "png", "zip") }.take(12))
-        body.addView(text("Важно: нужны прямые ссылки на файлы, а не страницы сайтов. NEXORA не устанавливает APK/EXE и не запускает неизвестные файлы. Скачивай только из доверенных источников.", 11f, muted))
+        addHeading("NEXORA DISCOVERY", "Каталог Minecraft Bedrock • обложки, авторы и загрузки")
+        val hero = vertical().apply {
+            background = shape(Color.argb(225, 22, 48, 29), green, 14)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            addView(text("✦  БОЛЬШОЙ КАТАЛОГ BEDROCK", 17f, Color.WHITE, true))
+            addView(text("Листай дополнения, карты, текстуры и скины. Нажми «Скачать» — файл попадёт в библиотеку NEXORA.", 11f, pale))
+            addView(text("MCPEDL • реальные файлы • без ручного ввода ссылок", 9f, muted))
+        }
+        body.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        val search = EditText(this).apply {
+            hint = "⌕  Поиск: мебель, оружие, карты..."
+            setSingleLine(true); textSize = 13f; setTextColor(pale); setHintTextColor(muted)
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(3), dp(12), dp(3)); setText(bedrockQuery)
+        }
+        body.addView(search, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(6) })
+        val filters = horizontal()
+        bedrockCats.forEachIndexed { index, label ->
+            filters.addView(action(label, bedrockCategory == index) {
+                bedrockCategory = index; bedrockPage = 1; loadBedrockCatalog()
+            }, LinearLayout.LayoutParams(-2, dp(35)).apply { rightMargin = dp(5) })
+        }
+        body.addView(ScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(filters) }, LinearLayout.LayoutParams(-1, dp(42)))
+        bedrockStatus = text("ЗАГРУЖАЕМ КАТАЛОГ…", 10f, green, true).apply { setPadding(0, dp(8), 0, dp(5)) }
+        body.addView(bedrockStatus)
+        bedrockList = vertical()
+        body.addView(bedrockList)
+        search.addTextChangedListener(object : TextWatcher {
+            private var stamp = 0L
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                bedrockQuery = s?.toString().orEmpty()
+                val now = System.currentTimeMillis(); stamp = now
+                search.postDelayed({ if (stamp == now) { bedrockPage = 1; loadBedrockCatalog() } }, 450)
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        loadBedrockCatalog()
     }
+
+    private fun loadBedrockCatalog() {
+        val list = bedrockList ?: return
+        if (bedrockLoading) return
+        bedrockLoading = true
+        bedrockStatus?.text = "ЗАГРУЖАЕМ КОНТЕНТ…"
+        if (bedrockPage == 1) list.removeAllViews()
+        Thread {
+            try {
+                val query = URLEncoder.encode(bedrockQuery, "UTF-8")
+                val typeId = bedrockIds[bedrockCategory]
+                val pages = if (bedrockQuery.isBlank() && bedrockPage == 1) 5 else 1
+                val all = mutableListOf<JSONObject>()
+                for (offset in 0 until pages) {
+                    val type = if (typeId == 0) "" else "&type_id=" + typeId
+                    val q = if (bedrockQuery.isBlank()) "" else "&q=" + query
+                    val url = URL("https://api.mcpedl.com/api/search/advanced?page=" + (bedrockPage + offset) + q + type)
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000; readTimeout = 20000
+                        setRequestProperty("Accept", "application/json")
+                        setRequestProperty("User-Agent", "NEXORA-BEDROCK/0.8.0 Android")
+                    }
+                    val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val results = root.optJSONArray("results") ?: org.json.JSONArray()
+                    for (i in 0 until results.length()) all.add(results.getJSONObject(i))
+                    conn.disconnect()
+                }
+                val unique = all.distinctBy { it.optString("slug") }.sortedByDescending { it.optLong("downloadCount") }
+                runOnUiThread {
+                    if (tab != "КАТАЛОГ") { bedrockLoading = false; return@runOnUiThread }
+                    bedrockStatus?.text = unique.size.toString() + " КАРТОЧЕК • MCPEDL"
+                    if (unique.isEmpty()) list.addView(text("Ничего не найдено. Попробуй другое название.", 12f, muted))
+                    unique.forEach { addBedrockCard(it, list) }
+                    if (unique.size >= 15) list.addView(action("ПОКАЗАТЬ ЕЩЁ 100+", true) {
+                        bedrockPage += if (bedrockQuery.isBlank() && bedrockPage == 1) 5 else 1
+                        loadBedrockCatalog()
+                    }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+                    bedrockLoading = false
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    bedrockLoading = false
+                    bedrockStatus?.text = "КАТАЛОГ НЕДОСТУПЕН"
+                    list.addView(text("Ошибка загрузки: " + (e.message ?: "нет соединения") + ". Попробуй обновить.", 11f, muted))
+                }
+            }
+        }.start()
+    }
+
+    private fun addBedrockCard(item: JSONObject, container: LinearLayout) {
+        val title = item.optString("title", "Без названия")
+        val slug = item.optString("slug")
+        val summary = item.optString("summary", "Описание не указано")
+        val author = item.optString("display_name").ifBlank { item.optString("user_nicename", "Автор") }
+        val coverUrl = item.optString("image")
+        val row = horizontal().apply { background = getDrawable(R.drawable.nexora_glass); setPadding(dp(8), dp(7), dp(8), dp(7)); gravity = Gravity.TOP }
+        val cover = ImageView(this).apply { background = shape(surface2, green, 9); scaleType = ImageView.ScaleType.CENTER_CROP }
+        row.addView(cover, LinearLayout.LayoutParams(dp(76), dp(76)).apply { rightMargin = dp(9) })
+        if (coverUrl.startsWith("https://")) loadCatalogImage(coverUrl, cover)
+        val info = vertical()
+        info.addView(text(title, 14f, Color.WHITE, true))
+        info.addView(text(summary, 10f, pale))
+        info.addView(text("Автор: " + author + "  •  ⇩ " + formatDownloads(item.optLong("downloadCount")), 9f, green, true))
+        val buttons = horizontal()
+        buttons.addView(action("ПОДРОБНЕЕ") { showBedrockDetails(item) }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(5) })
+        buttons.addView(action("↓ СКАЧАТЬ", true) { resolveBedrockFiles(slug, title) }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        info.addView(buttons)
+        row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+    }
+
+    private fun formatDownloads(value: Long): String = when {
+        value >= 1000000 -> String.format("%.1fM загрузок", value / 1000000f)
+        value >= 1000 -> String.format("%.1fK загрузок", value / 1000f)
+        else -> value.toString() + " загрузок"
+    }
+
+    private fun loadCatalogImage(address: String, view: ImageView) {
+        Thread {
+            try {
+                val conn = (URL(address).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 10000 }
+                val bitmap = android.graphics.BitmapFactory.decodeStream(conn.inputStream)
+                conn.disconnect()
+                if (bitmap != null) runOnUiThread { view.setImageBitmap(bitmap) }
+            } catch (_: Exception) {}
+        }.start()
+    }
+
+    private fun showBedrockDetails(item: JSONObject) {
+        val title = item.optString("title", "Дополнение")
+        val slug = item.optString("slug")
+        val author = item.optString("display_name").ifBlank { item.optString("user_nicename", "Автор") }
+        val panel = vertical().apply { setPadding(dp(8), dp(4), dp(8), 0) }
+        panel.addView(text("Автор: " + author, 12f, green, true))
+        panel.addView(text(item.optString("summary", "Описание отсутствует"), 13f, pale))
+        panel.addView(text("Загрузок: " + formatDownloads(item.optLong("downloadCount")), 11f, muted))
+        panel.addView(text("Источник: MCPEDL", 10f, muted))
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(panel)
+            .setNegativeButton("ЗАКРЫТЬ", null)
+            .setNeutralButton("СТРАНИЦА АВТОРА") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mcpedl.com/" + slug + "/"))) }
+            .setPositiveButton("НАЙТИ ФАЙЛЫ") { _, _ -> resolveBedrockFiles(slug, title) }.show()
+    }
+
+    private fun resolveBedrockFiles(slug: String, title: String) {
+        if (slug.isBlank()) { toast("У элемента нет страницы загрузки"); return }
+        toast("Ищем файлы дополнения…")
+        Thread {
+            try {
+                val conn = (URL("https://mcpedl.com/" + slug + "/").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000; readTimeout = 25000; instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                }
+                val html = conn.inputStream.bufferedReader().use { it.readText() }.replace("\\u002F", "/")
+                conn.disconnect()
+                val regex = Regex("\"(https://edge\\.mcpedl\\.com/files/[^\"\\\\]+)\"(?:,\"(\\d{4}-\\d\\d-\\d\\dT[^\"]*)\")?")
+                val links = regex.findAll(html).map { it.groupValues[1] }.distinct().map { address ->
+                    val name = try { java.net.URLDecoder.decode(address.substringAfterLast('/').replace("+", "%2B"), "UTF-8") } catch (_: Exception) { address.substringAfterLast('/') }
+                    name to address.replace(" ", "%20")
+                }.filter { val n = it.first.lowercase(); n.endsWith(".mcpack") || n.endsWith(".mcaddon") || n.endsWith(".mcworld") || n.endsWith(".mctemplate") }
+                runOnUiThread {
+                    if (links.isEmpty()) {
+                        android.app.AlertDialog.Builder(this).setTitle("Файл не найден")
+                            .setMessage("Источник не предоставил прямой Bedrock-файл. Открой страницу автора и проверь доступные варианты.")
+                            .setPositiveButton("ОТКРЫТЬ MCPEDL") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mcpedl.com/" + slug + "/"))) }
+                            .setNegativeButton("ЗАКРЫТЬ", null).show()
+                    } else if (links.size == 1) {
+                        android.app.AlertDialog.Builder(this).setTitle("Скачать " + title + "?")
+                            .setMessage(links[0].first + "\nФайл попадёт в библиотеку NEXORA.")
+                            .setNegativeButton("ОТМЕНА", null)
+                            .setPositiveButton("СКАЧАТЬ") { _, _ -> downloadFile(links[0].second) }.show()
+                    } else {
+                        android.app.AlertDialog.Builder(this).setTitle("Выбери файл • " + title)
+                            .setItems(links.map { it.first }.toTypedArray()) { _, which -> downloadFile(links[which].second) }
+                            .setNegativeButton("ОТМЕНА", null).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Не удалось получить файлы: " + (e.message ?: "ошибка")) }
+            }
+        }.start()
+    }
+
 
     private fun downloadDialog() {
         val field = EditText(this).apply {
