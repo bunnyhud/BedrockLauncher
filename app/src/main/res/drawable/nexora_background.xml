@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#263D2A" android:centerColor="#17271C" android:endColor="#0B120E"/>
+        </shape>
+    </item>
+    <item>
+        <bitmap android:gravity="fill" android:src="@drawable/nexora_landscape"/>
+    </item>
+    <item android:gravity="top">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#33111B13" android:endColor="#00111B13"/>
+        </shape>
+    </item>
+</layer-list>
