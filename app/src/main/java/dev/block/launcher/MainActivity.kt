@@ -248,8 +248,9 @@ class MainActivity : Activity() {
             topMargin = dp(13); rightMargin = dp(14)
         })
 
-        val versionButton = action("Версия ${version() ?: "не найдена"}   ▾") {
-            val popup = android.widget.PopupMenu(this, it)
+        lateinit var versionButton: MaterialButton
+        versionButton = action("Версия ${version() ?: "не найдена"}   ▾") {
+            val popup = android.widget.PopupMenu(this, versionButton)
             popup.menu.add("Текущая версия: ${version() ?: "не установлена"}")
             popup.menu.add("Открыть страницу Minecraft")
             popup.setOnMenuItemClickListener { item ->
