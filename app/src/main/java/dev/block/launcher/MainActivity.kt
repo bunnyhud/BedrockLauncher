@@ -58,9 +58,32 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
         }
 
+    @Suppress("DEPRECATION")
+    private fun hideSystemUi() {
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemUi()
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        hideSystemUi()
         tab = state?.getString("tab") ?: "ОБЗОР"
         render()
     }
@@ -70,42 +93,48 @@ class MainActivity : Activity() {
 
     private fun render() {
         val root = vertical().apply { setBackgroundResource(R.drawable.nexora_background); setPadding(dp(18), dp(10), dp(18), dp(10)); fitsSystemWindows = true }
-        val header = horizontal()
-        val avatar = FrameLayout(this).apply {
-            background = shape(Color.rgb(45, 91, 43), green, 12)
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
+        val shell = horizontal().apply { gravity = Gravity.TOP }
+        val sidebar = vertical().apply {
+            background = shape(Color.argb(225, 12, 24, 16), Color.argb(150, 100, 145, 92), 16)
+            setPadding(dp(7), dp(9), dp(7), dp(9))
         }
-        avatar.addView(text("N", 34f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-        }, FrameLayout.LayoutParams(-1, -1))
-        header.addView(avatar)
-        val brand = vertical().apply { setPadding(dp(12), 0, 0, 0) }
-        brand.addView(text("NEXORA BEDROCK", 25f, pale, true))
-        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.6.0", 10f, muted, true))
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
-        status.background = getDrawable(R.drawable.nexora_glass)
-        status.setPadding(dp(12), dp(9), dp(12), dp(9))
-        header.addView(status)
-        root.addView(header)
-
-        val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, dp(12), 0, dp(8)) }
-        val nav = horizontal()
-        listOf("ОБЗОР", "СБОРКИ", "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "КАТАЛОГ", "ИЗБРАННОЕ", "ВЕРСИИ", "НАСТРОЙКИ").forEach { item ->
+        sidebar.addView(text("N", 25f, green, true).apply {
+            gravity = Gravity.CENTER
+            background = shape(Color.rgb(38, 75, 39), green, 12)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
+        val navItems = listOf(
+            "ОБЗОР" to "⌂", "СБОРКИ" to "▣", "ДОПОЛНЕНИЯ" to "✣",
+            "РЕСУРСЫ" to "▧", "МИРЫ" to "◈", "СКИНЫ" to "♟",
+            "КАТАЛОГ" to "⇩", "ИЗБРАННОЕ" to "★", "ВЕРСИИ" to "◷",
+            "НАСТРОЙКИ" to "⚙"
+        )
+        navItems.forEach { (item, symbol) ->
             val selected = tab == item
-            nav.addView(TextView(this).apply {
-                text = item; textSize = 11f; typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-                setTextColor(if (selected) Color.WHITE else muted); gravity = Gravity.CENTER
-                background = shape(if (selected) green else surface, if (selected) green else border, 7)
-                setPadding(dp(15), dp(11), dp(15), dp(11))
+            sidebar.addView(TextView(this).apply {
+                text = "$symbol\\n$item"
+                textSize = 9f
+                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                setTextColor(if (selected) Color.WHITE else muted)
+                gravity = Gravity.CENTER
+                background = shape(if (selected) Color.argb(220, 65, 130, 53) else Color.TRANSPARENT,
+                    if (selected) green else Color.TRANSPARENT, 9)
+                setPadding(dp(2), dp(5), dp(2), dp(5))
                 setOnClickListener { if (tab != item) { tab = item; render() } }
-            }, LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(6) })
+            }, LinearLayout.LayoutParams(-1, dp(45)).apply { bottomMargin = dp(3) })
         }
-        navScroll.addView(nav); root.addView(navScroll)
-
+        shell.addView(sidebar, LinearLayout.LayoutParams(dp(88), -1).apply { rightMargin = dp(12) })
+        val workspace = vertical()
+        val status = text(if (version() == null) "●  ИГРА НЕ НАЙДЕНА" else "●  MINECRAFT ${version()}", 10f, green, true)
+        status.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        status.setPadding(0, dp(2), dp(4), dp(8))
+        workspace.addView(status)
         body = vertical()
-        root.addView(ScrollView(this).apply { isFillViewport = true; addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        workspace.addView(ScrollView(this).apply { isFillViewport = true; addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        shell.addView(workspace, LinearLayout.LayoutParams(0, -1, 1f))
+        root.addView(shell, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        hideSystemUi()
         when (tab) {
             "ОБЗОР" -> overview()
             "СБОРКИ" -> library("СБОРКИ", listOf("mcpack", "mcaddon", "mcworld", "zip"))
