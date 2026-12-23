@@ -18,6 +18,8 @@ import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val game = "com.mojang.minecraftpe"
@@ -107,12 +109,12 @@ class MainActivity : Activity() {
             "ОБЗОР" to "⌂", "СБОРКИ" to "▣", "ДОПОЛНЕНИЯ" to "✣",
             "РЕСУРСЫ" to "▧", "МИРЫ" to "◈", "СКИНЫ" to "♟",
             "КАТАЛОГ" to "⇩", "ИЗБРАННОЕ" to "★", "ВЕРСИИ" to "◷",
-            "НАСТРОЙКИ" to "⚙"
+            "JAVA" to "☕", "НАСТРОЙКИ" to "⚙"
         )
         navItems.forEach { (item, symbol) ->
             val selected = tab == item
             sidebar.addView(TextView(this).apply {
-                text = "$symbol\\n$item"
+                text = "$symbol\n$item"
                 textSize = 9f
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                 setTextColor(if (selected) Color.WHITE else muted)
@@ -145,6 +147,7 @@ class MainActivity : Activity() {
             "КАТАЛОГ" -> catalog()
             "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
+            "JAVA" -> javaCatalog()
             "НАСТРОЙКИ" -> settings()
         }
     }
@@ -233,7 +236,7 @@ class MainActivity : Activity() {
             info.addView(text("${file.extension.uppercase()}  •  ${formatSize(file.length())}", 10f, muted))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(action(if (isFavorite(file)) "★" else "☆") { toggleFavorite(file); render() })
-            row.addView(action("ОТКРЫТЬ") { openInMinecraft(file) })
+            row.addView(action(if (file.extension.equals("jar", true)) "JAR" else "ОТКРЫТЬ") { if (file.extension.equals("jar", true)) toast("JAR сохранён для Java-сборки") else openInMinecraft(file) })
             row.addView(action("×") { confirmDelete(file) })
             container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
@@ -291,7 +294,7 @@ class MainActivity : Activity() {
                 val rawName = (fromHeader ?: fromUrl ?: "download.bin").substringAfterLast('/').trim()
                 val clean = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val ext = clean.substringAfterLast('.', "").lowercase()
-                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip")) {
+                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar")) {
                     "Тип файла не поддерживается. Нужен mcpack, mcaddon, mcworld, png или zip."
                 }
                 val dir = File(filesDir, "library").apply { mkdirs() }
@@ -332,6 +335,23 @@ class MainActivity : Activity() {
         toast(if (file.name in items) "Добавлено в избранное" else "Удалено из избранного")
     }
 
+
+    private fun skins() {
+        addHeading("СКИНЫ", "Импортируй PNG и выбери любимый образ для профиля NEXORA.")
+        body.addView(action("＋ ИМПОРТИРОВАТЬ PNG-СКИН", true) { chooseFile() })
+        val prefs = getSharedPreferences("nexora_profile", MODE_PRIVATE)
+        importedFiles().filter { it.extension.equals("png", true) }.forEach { file ->
+            val row = horizontal().apply { background = getDrawable(R.drawable.nexora_glass); setPadding(dp(10), dp(6), dp(6), dp(6)) }
+            row.addView(text(file.name, 13f, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(action(if (prefs.getString("skin", null) == file.name) "ВЫБРАН" else "ВЫБРАТЬ") {
+                prefs.edit().putString("skin", file.name).apply()
+                toast("Скин выбран для профиля NEXORA"); render()
+            })
+            body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        body.addView(text("PNG сохраняется в библиотеке. Чтобы применить его в игре, открой импортированный файл через Minecraft и подтверди импорт в самой игре.", 11f, muted))
+    }
+
     private fun favorites() {
         addHeading("ИЗБРАННОЕ", "Быстрый доступ к любимым дополнениям, мирам и скинам.")
         val names = getSharedPreferences("nexora_library", MODE_PRIVATE).getStringSet("favorites", emptySet()) ?: emptySet()
@@ -358,12 +378,117 @@ class MainActivity : Activity() {
         body.addView(text("Выбор версий будет доступен для контента и совместимых сборок. Саму игру Android обновляет через официальный магазин.", 11f, muted))
     }
 
+
+    private fun javaCatalog() {
+        addHeading("JAVA EDITION", "Каталог модов, ресурспаков и сборок для Minecraft Java.")
+        val intro = vertical()
+        intro.addView(text("MODRINTH", 17f, Color.WHITE, true))
+        intro.addView(text("Ищи моды, шейдеры, ресурспаки и модпаки через публичный API Modrinth. Загрузки сохраняются в библиотеку NEXORA как JAR/ZIP и не устанавливаются автоматически.", 12f, pale))
+        card(intro)
+        val query = EditText(this).apply {
+            hint = "Например: Sodium, Iris, Faithful..."
+            setSingleLine(true); setTextColor(pale); setHintTextColor(muted)
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        body.addView(query, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(7) })
+        body.addView(action("⌕  НАЙТИ НА MODRINTH", true) { searchModrinth(query.text.toString().trim()) })
+        body.addView(action("ОТКРЫТЬ CURSEFORGE") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
+        })
+        body.addView(text("CurseForge: встроенная загрузка через официальный API требует ключ разработчика CurseForge.", 11f, muted))
+    }
+
+    private fun searchModrinth(term: String) {
+        if (term.isBlank()) { toast("Введи название мода или ресурспака"); return }
+        Thread {
+            try {
+                val encoded = URLEncoder.encode(term, "UTF-8")
+                val url = URL("https://api.modrinth.com/v2/search?query=$encoded&limit=12")
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000; readTimeout = 20000
+                    setRequestProperty("User-Agent", "NEXORA/0.7.0 (Android launcher)")
+                }
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val hits = json.getJSONArray("hits")
+                runOnUiThread {
+                    if (tab != "JAVA") return@runOnUiThread
+                    body.addView(text("РЕЗУЛЬТАТЫ: ${hits.length()}", 14f, green, true))
+                    for (i in 0 until hits.length()) {
+                        val item = hits.getJSONObject(i)
+                        val id = item.optString("project_id")
+                        val title = item.optString("title", "Без названия")
+                        val desc = item.optString("description", "")
+                        val type = item.optString("project_type", "project")
+                        val row = vertical().apply {
+                            background = getDrawable(R.drawable.nexora_glass)
+                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                        }
+                        row.addView(text(title, 14f, pale, true))
+                        row.addView(text("$type • $desc", 10f, muted))
+                        row.addView(action("СКАЧАТЬ ПОСЛЕДНЮЮ ВЕРСИЮ", true) { downloadModrinth(id, title) })
+                        body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+                    }
+                }
+                connection.disconnect()
+            } catch (e: Exception) {
+                runOnUiThread { toast("Modrinth недоступен: ${e.message ?: "ошибка сети"}") }
+            }
+        }.start()
+    }
+
+    private fun downloadModrinth(projectId: String, title: String) {
+        if (busy) { toast("Подожди завершения текущей загрузки"); return }
+        Thread {
+            try {
+                val url = URL("https://api.modrinth.com/v2/project/$projectId/version")
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000; readTimeout = 20000
+                    setRequestProperty("User-Agent", "NEXORA/0.7.0 (Android launcher)")
+                }
+                val versions = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                require(versions.length() > 0) { "У проекта пока нет опубликованных версий" }
+                val files = versions.getJSONObject(0).getJSONArray("files")
+                require(files.length() > 0) { "Файл загрузки не найден" }
+                val file = files.getJSONObject(0)
+                val address = file.getString("url")
+                val name = file.optString("filename", "$title.jar")
+                runOnUiThread { toast("Загружаем $name…") }
+                downloadFile(address)
+                connection.disconnect()
+            } catch (e: Exception) {
+                runOnUiThread { toast("Не удалось получить файл: ${e.message ?: "ошибка"}") }
+            }
+        }.start()
+    }
+
+
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.6.0")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.7.0")
+        val prefs = getSharedPreferences("nexora_profile", MODE_PRIVATE)
+        val profile = vertical()
+        profile.addView(text("ПРОФИЛЬ ЛАУНЧЕРА", 15f, green, true))
+        val nick = EditText(this).apply {
+            hint = "Твой ник в NEXORA"
+            setSingleLine(true); setTextColor(pale); setHintTextColor(muted)
+            setText(prefs.getString("nickname", "Player"))
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        profile.addView(nick, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
+        profile.addView(action("СОХРАНИТЬ НИК", true) {
+            val value = nick.text.toString().trim()
+            if (value.isBlank() || value.length > 16) toast("Ник должен содержать от 1 до 16 символов")
+            else { prefs.edit().putString("nickname", value).apply(); toast("Ник NEXORA сохранён") }
+        })
+        val selectedSkin = prefs.getString("skin", null)
+        profile.addView(text("Выбранный скин: ${selectedSkin ?: "не выбран"}", 11f, muted))
+        profile.addView(action("ВЫБРАТЬ PNG-СКИН") { tab = "СКИНЫ"; render() })
+        profile.addView(text("Ник и выбор скина сохраняются в профиле NEXORA. Имя Microsoft/Xbox и игровой скин применяются только официальными средствами Minecraft.", 11f, muted))
+        card(profile)
         val box = vertical()
         box.addView(text("Minecraft: ${version() ?: "не найден"}", 14f, pale, true))
         box.addView(text("Хранилище: внутренняя библиотека приложения", 12f, muted))
-        box.addView(text("Импортированные файлы не устанавливаются автоматически. Лаунчер передаёт их официальной игре через Android.", 12f, muted))
         card(box)
         body.addView(action("ОТКРЫТЬ НАСТРОЙКИ MINECRAFT") {
             try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$game"))) }
@@ -429,8 +554,8 @@ class MainActivity : Activity() {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: "content"
                 val ext = name.substringAfterLast('.', "").lowercase()
-                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip")) {
-                    "Поддерживаются .mcpack, .mcaddon, .mcworld, .png и .zip"
+                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar")) {
+                    "Поддерживаются .mcpack, .mcaddon, .mcworld, .png, .zip и .jar"
                 }
                 val dir = File(filesDir, "library").apply { mkdirs() }
                 val clean = name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "content.$ext" }
