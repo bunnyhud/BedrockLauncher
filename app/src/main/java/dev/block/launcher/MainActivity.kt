@@ -12,6 +12,8 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.*
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
     private val game = "com.mojang.minecraftpe"
@@ -69,7 +71,7 @@ class MainActivity : Activity() {
         header.addView(avatar)
         val brand = vertical().apply { setPadding(dp(12), 0, 0, 0) }
         brand.addView(text("NEXORA BEDROCK", 25f, pale, true))
-        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.2.0", 10f, muted, true))
+        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.3.0", 10f, muted, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
         status.background = shape(surface, border, 7)
@@ -79,7 +81,7 @@ class MainActivity : Activity() {
 
         val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, dp(12), 0, dp(8)) }
         val nav = horizontal()
-        listOf("ОБЗОР", "СБОРКИ", "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "НАСТРОЙКИ").forEach { item ->
+        listOf("ОБЗОР", "СБОРКИ", "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "КАТАЛОГ", "ВЕРСИИ", "НАСТРОЙКИ").forEach { item ->
             val selected = tab == item
             nav.addView(TextView(this).apply {
                 text = item; textSize = 11f; typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -101,6 +103,8 @@ class MainActivity : Activity() {
             "РЕСУРСЫ" -> library("РЕСУРС-ПАКИ", listOf("mcpack"))
             "МИРЫ" -> library("МИРЫ", listOf("mcworld"))
             "СКИНЫ" -> library("СКИНЫ", listOf("png"))
+            "КАТАЛОГ" -> catalog()
+            "ВЕРСИИ" -> versions()
             "НАСТРОЙКИ" -> settings()
         }
     }
@@ -165,8 +169,109 @@ class MainActivity : Activity() {
             body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
     }
+
+    private fun catalog() {
+        addHeading("КАТАЛОГ КОНТЕНТА", "Загружай дополнения, текстуры, миры и скины прямо в NEXORA.")
+        val info = vertical()
+        info.addView(text("ЦЕНТР ЗАГРУЗОК", 17f, Color.WHITE, true))
+        info.addView(text("Добавляй прямые HTTPS-ссылки на .mcpack, .mcaddon, .mcworld, .png и .zip. Загрузка сохранит файл в твою библиотеку, после чего его можно открыть в Minecraft.", 12f, pale))
+        info.addView(action("＋ СКАЧАТЬ ПО ССЫЛКЕ", true) { downloadDialog() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
+        card(info)
+        body.addView(text("МОЯ БИБЛИОТЕКА ЗАГРУЗОК", 15f, pale, true).apply { setPadding(0, dp(5), 0, dp(6)) })
+        showFiles(importedFiles().filter { it.extension.lowercase() in listOf("mcpack", "mcaddon", "mcworld", "png", "zip") }.take(12))
+        body.addView(text("Совет: используй ссылки на файлы с доверенных сайтов и авторов. Не устанавливай неизвестные APK и не вводи пароли на сторонних страницах.", 11f, muted))
+    }
+
+    private fun downloadDialog() {
+        val field = EditText(this).apply {
+            hint = "https://example.com/addon.mcpack"
+            setSingleLine(true)
+            setTextColor(pale)
+            setHintTextColor(muted)
+        }
+        val wrap = vertical().apply { setPadding(dp(18), dp(8), dp(18), 0); addView(field) }
+        android.app.AlertDialog.Builder(this).setTitle("Скачать контент")
+            .setMessage("Вставь прямую HTTPS-ссылку на файл.")
+            .setView(wrap)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Скачать") { _, _ -> downloadFile(field.text.toString().trim()) }
+            .show()
+    }
+
+    private fun downloadFile(address: String) {
+        if (busy) { toast("Другая операция ещё выполняется"); return }
+        val parsed = try { URL(address) } catch (_: Exception) { toast("Некорректная ссылка"); return }
+        if (parsed.protocol != "https") { toast("Разрешены только безопасные HTTPS-ссылки"); return }
+        busy = true
+        toast("Загрузка началась. Не закрывай приложение до завершения.")
+        Thread {
+            var target: File? = null
+            try {
+                val connection = (parsed.openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "NEXORA-BEDROCK/0.3")
+                }
+                connection.connect()
+                require(connection.responseCode in 200..299) { "Сервер ответил: HTTP ${connection.responseCode}" }
+                val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
+                val fromHeader = Regex("filename\*?=(?:UTF-8''|\\\")?([^;\\\"]+)").find(disposition)?.groupValues?.getOrNull(1)
+                val fromUrl = parsed.path.substringAfterLast('/').takeIf { it.isNotBlank() }
+                val rawName = (fromHeader ?: fromUrl ?: "download.bin").substringAfterLast('/').trim()
+                val clean = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val ext = clean.substringAfterLast('.', "").lowercase()
+                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip")) {
+                    "Тип файла не поддерживается. Нужен mcpack, mcaddon, mcworld, png или zip."
+                }
+                val dir = File(filesDir, "library").apply { mkdirs() }
+                var file = File(dir, clean)
+                var n = 1
+                while (file.exists()) { file = File(dir, "${clean.substringBeforeLast('.', clean)}_${n++}.$ext") }
+                target = file
+                connection.inputStream.use { input ->
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 512L * 1024 * 1024) { "Максимальный размер файла — 512 МБ" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                connection.disconnect()
+                runOnUiThread { busy = false; toast("Скачано: ${file.name}"); render() }
+            } catch (e: Exception) {
+                target?.delete()
+                runOnUiThread { busy = false; toast(e.message ?: "Не удалось скачать файл") }
+            }
+        }.start()
+    }
+
+    private fun versions() {
+        addHeading("ВЕРСИИ MINECRAFT", "Проверка установленной версии и переход к официальному обновлению.")
+        val installed = version()
+        val panel = vertical()
+        panel.addView(text("УСТАНОВЛЕННАЯ ВЕРСИЯ", 11f, muted, true))
+        panel.addView(text(installed ?: "Minecraft Bedrock не обнаружен", 22f, green, true))
+        panel.addView(text("NEXORA определяет версию установленной игры. Установка или откат игровых APK из сторонних источников здесь не выполняются: это может повредить данные миров и нарушить безопасность.", 12f, pale))
+        card(panel)
+        body.addView(action("ОТКРЫТЬ ОФИЦИАЛЬНУЮ СТРАНИЦУ MINECRAFT", true) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$game")))
+            } catch (_: Exception) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$game")))
+            }
+        })
+        body.addView(text("Выбор версий будет доступен для контента и совместимых сборок. Саму игру Android обновляет через официальный магазин.", 11f, muted))
+    }
+
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.2.0")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.3.0")
         val box = vertical()
         box.addView(text("Minecraft: ${version() ?: "не найден"}", 14f, pale, true))
         box.addView(text("Хранилище: внутренняя библиотека приложения", 12f, muted))
