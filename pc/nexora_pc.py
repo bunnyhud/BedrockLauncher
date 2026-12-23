@@ -356,12 +356,8 @@ class Nexora:
             messagebox.showwarning(APP, "Сначала выбери APK-файл.")
             return
         if not self.adb or not self.adb.exists():
-            if self.sdkmanager and self.avdmanager:
-                if messagebox.askyesno(APP, "Android-среда ещё не подготовлена. Настроить её автоматически внутри NEXORA? Потребуется загрузить несколько гигабайт."):
-                    self.prepare_runtime()
-                return
-            messagebox.showwarning(APP, "Android-среда не найдена. Нажми «ПОДГОТОВИТЬ СРЕДУ» в карточке NEXORA. Если Android SDK ещё не установлен, NEXORA откроет официальную страницу установки.")
-            self.write_log("Запуск остановлен: Android Runtime ещё не настроен.")
+            if messagebox.askyesno(APP, "Android-среда ещё не подготовлена. NEXORA может скачать и настроить её самостоятельно (около 3–5 ГБ). Начать?"):
+                self.prepare_runtime()
             return
         try:
             self.status.config(text="Устанавливаем APK в эмулятор...", fg=BLUE)
