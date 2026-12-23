@@ -111,9 +111,10 @@ class MainActivity : Activity() {
             "КАТАЛОГ" to "⇩", "ИЗБРАННОЕ" to "★", "ВЕРСИИ" to "◷",
             "JAVA" to "☕", "НАСТРОЙКИ" to "⚙"
         )
+        val navList = vertical()
         navItems.forEach { (item, symbol) ->
             val selected = tab == item
-            sidebar.addView(TextView(this).apply {
+            navList.addView(TextView(this).apply {
                 text = "$symbol\n$item"
                 textSize = 9f
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -125,6 +126,11 @@ class MainActivity : Activity() {
                 setOnClickListener { if (tab != item) { tab = item; render() } }
             }, LinearLayout.LayoutParams(-1, dp(45)).apply { bottomMargin = dp(3) })
         }
+        sidebar.addView(ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(navList)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
         shell.addView(sidebar, LinearLayout.LayoutParams(dp(88), -1).apply { rightMargin = dp(12) })
         val workspace = vertical()
         val status = text(if (version() == null) "●  ИГРА НЕ НАЙДЕНА" else "●  MINECRAFT ${version()}", 10f, green, true)
@@ -169,7 +175,7 @@ class MainActivity : Activity() {
         hero.addView(text("ТВОЯ ПРИКЛЮЧЕНЧЕСКАЯ БИБЛИОТЕКА", 10f, green, true))
         hero.addView(text("Импортируй .mcpack, .mcaddon, .mcworld и PNG-скины. Файлы сохраняются в библиотеке лаунчера.", 12f, pale))
         val buttons = horizontal()
-        buttons.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
+        buttons.addView(action("↓ СКАЧАТЬ КОНТЕНТ", true) { downloadDialog() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
         buttons.addView(action("▶ ОТКРЫТЬ ИГРУ") { launchGame() }, LinearLayout.LayoutParams(0, dp(46), 1f))
         hero.addView(buttons); card(hero)
 
@@ -189,7 +195,7 @@ class MainActivity : Activity() {
     }
     private fun library(title: String, extensions: List<String>) {
         addHeading(title, "Локальные файлы и управление библиотекой.")
-        body.addView(action("＋ ИМПОРТИРОВАТЬ", true) { chooseFile() })
+        body.addView(action("↓ СКАЧАТЬ ПО ССЫЛКЕ", true) { downloadDialog() }, LinearLayout.LayoutParams(-1, dp(44)))
         val files = importedFiles().filter { extensions.contains(it.extension.lowercase()) }
         val count = text("${files.size} ФАЙЛ(ОВ)", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(6)) }
         body.addView(count)
@@ -222,7 +228,7 @@ class MainActivity : Activity() {
             val empty = vertical().apply {
                 gravity = Gravity.CENTER
                 addView(text("Здесь пока пусто", 17f, pale, true).apply { gravity = Gravity.CENTER })
-                addView(text("Нажми «Импортировать», чтобы добавить контент.", 11f, muted).apply { gravity = Gravity.CENTER })
+                addView(text("Найди нужный контент во вкладке «Каталог» и скачай его по ссылке.", 11f, muted).apply { gravity = Gravity.CENTER })
             }
             empty.background = getDrawable(R.drawable.nexora_glass)
             empty.setPadding(dp(12), dp(14), dp(12), dp(14))
@@ -243,15 +249,15 @@ class MainActivity : Activity() {
     }
 
     private fun catalog() {
-        addHeading("КАТАЛОГ КОНТЕНТА", "Загружай дополнения, текстуры, миры и скины прямо в NEXORA.")
+        addHeading("ЦЕНТР ЗАГРУЗОК", "Добавляй файлы с сайтов по прямой ссылке, не выходя из NEXORA.")
         val info = vertical()
         info.addView(text("ЦЕНТР ЗАГРУЗОК", 17f, Color.WHITE, true))
-        info.addView(text("Добавляй прямые HTTPS-ссылки на .mcpack, .mcaddon, .mcworld, .png и .zip. Загрузка сохранит файл в твою библиотеку, после чего его можно открыть в Minecraft.", 12f, pale))
+        info.addView(text("Вставь прямую HTTPS-ссылку на файл с любого сайта. Файл появится в библиотеке; игровые пакеты можно передать в Minecraft, остальные типы будут храниться как файлы.", 12f, pale))
         info.addView(action("＋ СКАЧАТЬ ПО ССЫЛКЕ", true) { downloadDialog() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
         card(info)
         body.addView(text("МОЯ БИБЛИОТЕКА ЗАГРУЗОК", 15f, pale, true).apply { setPadding(0, dp(5), 0, dp(6)) })
         showFiles(importedFiles().filter { it.extension.lowercase() in listOf("mcpack", "mcaddon", "mcworld", "png", "zip") }.take(12))
-        body.addView(text("Совет: используй ссылки на файлы с доверенных сайтов и авторов. Не устанавливай неизвестные APK и не вводи пароли на сторонних страницах.", 11f, muted))
+        body.addView(text("Важно: нужны прямые ссылки на файлы, а не страницы сайтов. NEXORA не устанавливает APK/EXE и не запускает неизвестные файлы. Скачивай только из доверенных источников.", 11f, muted))
     }
 
     private fun downloadDialog() {
@@ -263,7 +269,7 @@ class MainActivity : Activity() {
         }
         val wrap = vertical().apply { setPadding(dp(18), dp(8), dp(18), 0); addView(field) }
         android.app.AlertDialog.Builder(this).setTitle("Скачать контент")
-            .setMessage("Вставь прямую HTTPS-ссылку на файл.")
+            .setMessage("Вставь прямую HTTPS-ссылку на файл с любого сайта. NEXORA сохранит его в библиотеку; запуск и установка приложений из загрузок не выполняются.")
             .setView(wrap)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Скачать") { _, _ -> downloadFile(field.text.toString().trim()) }
@@ -294,9 +300,7 @@ class MainActivity : Activity() {
                 val rawName = (fromHeader ?: fromUrl ?: "download.bin").substringAfterLast('/').trim()
                 val clean = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val ext = clean.substringAfterLast('.', "").lowercase()
-                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar", "mrpack")) {
-                    "Тип файла не поддерживается. Нужен mcpack, mcaddon, mcworld, png или zip."
-                }
+                require(clean.isNotBlank() && clean.length <= 180) { "Некорректное имя файла" }
                 val dir = File(filesDir, "library").apply { mkdirs() }
                 var file = File(dir, clean)
                 var n = 1
