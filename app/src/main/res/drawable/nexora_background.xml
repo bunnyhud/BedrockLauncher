@@ -6,7 +6,7 @@
         </shape>
     </item>
     <item>
-        <bitmap android:gravity="fill" android:src="@drawable/nexora_landscape"/>
+        <item android:drawable="@drawable/nexora_landscape"/>
     </item>
     <item android:gravity="top">
         <shape android:shape="rectangle">
