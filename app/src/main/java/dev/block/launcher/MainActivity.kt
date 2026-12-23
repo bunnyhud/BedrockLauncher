@@ -40,20 +40,20 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(165, 184, 205)
     private val border = Color.rgb(42, 55, 71)
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = ((v * resources.displayMetrics.density) * 0.94f).toInt().coerceAtLeast(if (v > 0) 1 else 0)
     private fun shape(color: Int, stroke: Int = border, radius: Int = 10) =
         GradientDrawable().apply { setColor(color); setStroke(dp(1), stroke); cornerRadius = dp(radius).toFloat() }
     private fun vertical() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     private fun horizontal() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun text(value: String, size: Float = 14f, color: Int = pale, bold: Boolean = false) =
         TextView(this).apply {
-            text = value; textSize = size; setTextColor(color)
+            text = value; textSize = size * 0.95f; setTextColor(color)
             if (bold) typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
     private fun action(value: String, primary: Boolean = false, onClick: () -> Unit) =
         MaterialButton(this).apply {
-            text = value; isAllCaps = false; textSize = 13f
+            text = value; isAllCaps = false; textSize = 12.5f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             backgroundTintList = ColorStateList.valueOf(if (primary) green else surface2)
@@ -807,56 +807,118 @@ class MainActivity : Activity() {
     }
 
 
+    private var javaProjectType = "mod"
+    private var javaLoader = ""
+    private var javaGameVersion = ""
+
     private fun javaCatalog() {
-        addHeading("JAVA EDITION", "Каталог модов, ресурспаков и сборок для Minecraft Java.")
+        addHeading("JAVA EDITION", "Моды, шейдеры, ресурспаки и модпаки для Minecraft Java.")
         val intro = vertical()
-        intro.addView(text("MODRINTH", 17f, Color.WHITE, true))
-        intro.addView(text("Ищи моды, шейдеры, ресурспаки и модпаки через публичный API Modrinth. Загрузки сохраняются в библиотеку NEXORA как JAR/ZIP и не устанавливаются автоматически.", 12f, pale))
+        intro.addView(text("MODRINTH • JAVA HUB", 16f, Color.WHITE, true))
+        intro.addView(text("Выбирай тип контента, загрузчик и версию игры. NEXORA найдёт совместимые проекты и сохранит выбранный файл в библиотеку. Файлы JAR/ZIP не запускаются на Android.", 11f, pale))
         card(intro)
+
+        val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+        val typeLabels = listOf("Моды", "Ресурспаки", "Шейдеры", "Модпаки")
+        val typeValues = listOf("mod", "resourcepack", "shader", "modpack")
+        val typeSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, typeLabels)
+            setSelection(typeValues.indexOf(prefs.getString("type", "mod")).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+                override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    javaProjectType = typeValues[position]
+                    prefs.edit().putString("type", javaProjectType).apply()
+                }
+            }
+        }
+        body.addView(text("ТИП КОНТЕНТА", 10f, green, true))
+        body.addView(typeSpinner, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(5) })
+
+        val loaderLabels = listOf("Любой загрузчик", "Fabric", "Forge", "NeoForge", "Quilt")
+        val loaderValues = listOf("", "fabric", "forge", "neoforge", "quilt")
+        val loaderSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, loaderLabels)
+            setSelection(loaderValues.indexOf(prefs.getString("loader", "")).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+                override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    javaLoader = loaderValues[position]
+                    prefs.edit().putString("loader", javaLoader).apply()
+                }
+            }
+        }
+        body.addView(text("ЗАГРУЗЧИК", 10f, green, true))
+        body.addView(loaderSpinner, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(5) })
+
+        val gameVersion = EditText(this).apply {
+            hint = "Версия Minecraft Java (например, 1.21.1)"
+            setSingleLine(true); setTextSize(12f); setTextColor(pale); setHintTextColor(muted)
+            setText(prefs.getString("game_version", ""))
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        body.addView(text("ВЕРСИЯ ИГРЫ — НЕОБЯЗАТЕЛЬНО", 10f, green, true))
+        body.addView(gameVersion, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(6) })
+
         val query = EditText(this).apply {
-            hint = "Например: Sodium, Iris, Faithful..."
+            hint = "Поиск: Sodium, Iris, Faithful..."
             setSingleLine(true); setTextColor(pale); setHintTextColor(muted)
             background = getDrawable(R.drawable.nexora_glass)
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
-        body.addView(query, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(7) })
-        body.addView(action("⌕  НАЙТИ НА MODRINTH", true) { searchModrinth(query.text.toString().trim()) })
+        body.addView(query, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(6) })
+        body.addView(action("⌕  НАЙТИ НА MODRINTH", true) {
+            javaGameVersion = gameVersion.text.toString().trim()
+            prefs.edit().putString("game_version", javaGameVersion).apply()
+            searchModrinth(query.text.toString().trim())
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         body.addView(action("ОТКРЫТЬ CURSEFORGE") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
-        })
-        body.addView(text("CurseForge: встроенная загрузка через официальный API требует ключ разработчика CurseForge.", 11f, muted))
+        }, LinearLayout.LayoutParams(-1, dp(40)))
+        body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Установка Java runtime и запуск Java-игр требуют отдельного игрового окружения.", 10f, muted))
     }
 
     private fun searchModrinth(term: String) {
-        if (term.isBlank()) { toast("Введи название мода или ресурспака"); return }
+        if (term.isBlank()) { toast("Введи название проекта"); return }
         Thread {
             try {
+                val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+                val type = prefs.getString("type", "mod") ?: "mod"
+                val loader = prefs.getString("loader", "") ?: ""
+                val gameVersion = prefs.getString("game_version", "")?.trim().orEmpty()
+                val facets = org.json.JSONArray().put(org.json.JSONArray().put("project_type:$type"))
+                if (loader.isNotBlank()) facets.put(org.json.JSONArray().put("categories:$loader"))
+                if (gameVersion.isNotBlank()) facets.put(org.json.JSONArray().put("versions:$gameVersion"))
+                val encodedFacets = URLEncoder.encode(facets.toString(), "UTF-8")
                 val encoded = URLEncoder.encode(term, "UTF-8")
-                val url = URL("https://api.modrinth.com/v2/search?query=$encoded&limit=12")
+                val url = URL("https://api.modrinth.com/v2/search?query=$encoded&facets=$encodedFacets&limit=12")
                 val connection = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 12000; readTimeout = 20000
-                    setRequestProperty("User-Agent", "NEXORA/0.7.0 (Android launcher)")
+                    setRequestProperty("User-Agent", "NEXORA/0.8.0 (Android launcher)")
                 }
                 val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val hits = json.getJSONArray("hits")
                 runOnUiThread {
                     if (tab != "JAVA") return@runOnUiThread
-                    body.addView(text("РЕЗУЛЬТАТЫ: ${hits.length()}", 14f, green, true))
+                    body.addView(text("РЕЗУЛЬТАТЫ: ${hits.length()} • ${type.uppercase()}", 13f, green, true))
                     for (i in 0 until hits.length()) {
                         val item = hits.getJSONObject(i)
                         val id = item.optString("project_id")
                         val title = item.optString("title", "Без названия")
                         val desc = item.optString("description", "")
-                        val type = item.optString("project_type", "project")
+                        val projectType = item.optString("project_type", "project")
+                        val downloads = item.optLong("downloads", 0L)
                         val row = vertical().apply {
                             background = getDrawable(R.drawable.nexora_glass)
-                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                            setPadding(dp(9), dp(7), dp(9), dp(7))
                         }
-                        row.addView(text(title, 14f, pale, true))
-                        row.addView(text("$type • $desc", 10f, muted))
+                        row.addView(text(title, 13f, pale, true))
+                        row.addView(text("${projectType.uppercase()} • ${downloads} загрузок • $desc", 9f, muted))
                         row.addView(action("СКАЧАТЬ ПОСЛЕДНЮЮ ВЕРСИЮ", true) { downloadModrinth(id, title) })
-                        body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+                        body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
                     }
+                    if (hits.length() == 0) body.addView(text("Ничего не найдено. Попробуй убрать фильтр загрузчика или версии.", 11f, muted))
                 }
                 connection.disconnect()
             } catch (e: Exception) {
