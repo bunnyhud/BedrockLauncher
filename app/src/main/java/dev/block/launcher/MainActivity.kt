@@ -818,6 +818,7 @@ class MainActivity : Activity() {
         body.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(action("＋  СОЗДАТЬ ПРОФИЛЬ", true) { createJavaProfile() })
         body.addView(action("＋  ДОБАВИТЬ JAR / ZIP ИЗ БИБЛИОТЕКИ") { addLibraryFilesToProfile() })
+        body.addView(action("РАСПАКОВАТЬ MRPACK / ZIP В ПРОФИЛЬ") { extractLibraryArchive() })
         body.addView(action("⇧  ЭКСПОРТИРОВАТЬ ПРОФИЛЬ В ZIP") { exportJavaProfile() })
         val dirs = profilesRoot().listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() }.orEmpty()
         body.addView(text("МОИ ПРОФИЛИ • ${dirs.size}", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(5)) })
@@ -893,6 +894,41 @@ class MainActivity : Activity() {
                 .setPositiveButton("Удалить") { _, _ -> file.delete(); render() }
                 .setNegativeButton("Закрыть", null).show()
         }.show()
+    }
+
+    private fun extractLibraryArchive() {
+        val archives = importedFiles().filter { it.extension.lowercase() in listOf("zip", "mrpack") }
+        if (archives.isEmpty()) { toast("Импортируй .mrpack или .zip в библиотеку"); return }
+        android.app.AlertDialog.Builder(this).setTitle("Распаковать в ${activeProfileName()}")
+            .setItems(archives.map { it.name }.toTypedArray()) { _, which ->
+                val archive = archives[which]
+                val target = File(profilesRoot(), activeProfileName()).apply { mkdirs() }
+                try {
+                    var total = 0L
+                    ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            val out = File(target, entry.name).canonicalFile
+                            require(out.path.startsWith(target.canonicalPath + File.separator) || out == target) { "Недопустимый путь в архиве" }
+                            if (entry.isDirectory) out.mkdirs() else {
+                                out.parentFile?.mkdirs()
+                                out.outputStream().use { output ->
+                                    val buffer = ByteArray(32768)
+                                    while (true) {
+                                        val n = zip.read(buffer)
+                                        if (n < 0) break
+                                        total += n
+                                        require(total <= 512L * 1024 * 1024) { "Архив превышает лимит 512 МБ" }
+                                        output.write(buffer, 0, n)
+                                    }
+                                }
+                            }
+                            zip.closeEntry()
+                        }
+                    }
+                    toast("Архив распакован в профиль ${activeProfileName()}"); render()
+                } catch (e: Exception) { toast("Не удалось распаковать: ${e.message}") }
+            }.show()
     }
 
     private fun exportJavaProfile() {
@@ -1177,6 +1213,11 @@ class MainActivity : Activity() {
     @Deprecated("Platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 103 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            writeProfileZip(uri, activeProfileName())
+            return
+        }
         if (requestCode == 101 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
@@ -1207,7 +1248,7 @@ class MainActivity : Activity() {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: "content"
                 val ext = name.substringAfterLast('.', "").lowercase()
-                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar")) {
+                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar", "mrpack")) {
                     "Поддерживаются .mcpack, .mcaddon, .mcworld, .png, .zip, .jar и .mrpack"
                 }
                 val dir = File(filesDir, "library").apply { mkdirs() }
