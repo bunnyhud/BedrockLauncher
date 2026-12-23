@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.*
+import android.content.res.ColorStateList
+import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -40,10 +42,16 @@ class MainActivity : Activity() {
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
     private fun action(value: String, primary: Boolean = false, onClick: () -> Unit) =
-        Button(this).apply {
-            text = value; isAllCaps = false; textSize = 13f; setTextColor(Color.WHITE)
+        MaterialButton(this).apply {
+            text = value; isAllCaps = false; textSize = 13f
+            setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            background = shape(if (primary) green else surface2, if (primary) green else border, 8)
+            backgroundTintList = ColorStateList.valueOf(if (primary) green else surface2)
+            strokeColor = ColorStateList.valueOf(if (primary) green else border)
+            strokeWidth = dp(1)
+            cornerRadius = dp(9)
+            rippleColor = ColorStateList.valueOf(Color.argb(55, 255, 255, 255))
+            insetTop = 0; insetBottom = 0
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener { onClick() }
         }
@@ -71,7 +79,7 @@ class MainActivity : Activity() {
         header.addView(avatar)
         val brand = vertical().apply { setPadding(dp(12), 0, 0, 0) }
         brand.addView(text("NEXORA BEDROCK", 25f, pale, true))
-        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.4.0", 10f, muted, true))
+        brand.addView(text("BEDROCK CONTENT MANAGER  •  v0.5.0", 10f, muted, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val status = text(if (version() == null) "ИГРА НЕ НАЙДЕНА" else "MINECRAFT ${version()}", 11f, green, true)
         status.background = shape(surface, border, 7)
@@ -292,7 +300,7 @@ class MainActivity : Activity() {
     }
 
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.4.0")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.5.0")
         val box = vertical()
         box.addView(text("Minecraft: ${version() ?: "не найден"}", 14f, pale, true))
         box.addView(text("Хранилище: внутренняя библиотека приложения", 12f, muted))
