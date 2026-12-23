@@ -8,6 +8,8 @@ from pathlib import Path
 import webbrowser
 import threading
 import time
+import urllib.request
+import zipfile
 
 APP = "NEXORA BEDROCK PC"
 BG, PANEL, PANEL2, BLUE = "#0D1B2B", "#14263A", "#1A3048", "#4DA6FF"
@@ -28,7 +30,7 @@ def find_sdk_root():
     for value in candidates:
         if value and Path(value).is_dir():
             return Path(value)
-    return None
+    return DATA / "android-sdk"
 
 def find_sdk_tool(sdk_root, tool):
     if not sdk_root:
@@ -70,6 +72,8 @@ class Nexora:
         APK_DIR.mkdir(parents=True, exist_ok=True)
         self.settings = self.load_settings()
         self.sdk_root = find_sdk_root()
+        self.sdk_root.mkdir(parents=True, exist_ok=True)
+        self.java_home = None
         self.sdkmanager = find_sdk_tool(self.sdk_root, "sdkmanager")
         self.avdmanager = find_sdk_tool(self.sdk_root, "avdmanager")
         self.emulator = (self.sdk_root / "emulator" / "emulator.exe") if self.sdk_root else None
@@ -169,11 +173,7 @@ class Nexora:
         self.sdkmanager = find_sdk_tool(self.sdk_root, "sdkmanager")
         self.avdmanager = find_sdk_tool(self.sdk_root, "avdmanager")
         self.emulator = (self.sdk_root / "emulator" / "emulator.exe") if self.sdk_root else None
-        if not self.sdkmanager or not self.avdmanager:
-            messagebox.showinfo(APP, "На этом ПК не найден Android SDK с Command-line Tools. Для первой настройки установи Android Studio с официального сайта, открой её один раз и установи Android SDK Command-line Tools. После этого вернись в NEXORA и нажми «Подготовить среду».")
-            webbrowser.open(SDK_URL)
-            return
-        if not messagebox.askyesno(APP, "NEXORA загрузит Android Emulator, Platform Tools и образ Android 15 с Google Play (несколько гигабайт). Перед установкой потребуется принять лицензии Android SDK. Нужна аппаратная виртуализация (WHPX/Hyper-V). Продолжить?"):
+        if not messagebox.askyesno(APP, "NEXORA сама загрузит официальные Android Command-line Tools, Java Runtime, Android Emulator и образ Android 15 с Google Play. Понадобится около 3–5 ГБ свободного места и аппаратная виртуализация (WHPX/Hyper-V). Перед установкой нужно будет принять лицензии Android SDK. Продолжить?"):
             return
         self.runtime_busy = True
         self.status.config(text="ГОТОВИМ ANDROID-СРЕДУ…", fg=BLUE)
@@ -183,6 +183,7 @@ class Nexora:
         env = os.environ.copy()
         java = shutil.which("java")
         java_candidates = [
+            (Path(self.java_home) / "bin" / "java.exe") if self.java_home else Path("__no_java_home__"),
             Path(os.environ.get("JAVA_HOME", "")) / "bin" / "java.exe",
             Path(r"C:\Program Files\Android\Android Studio\jbr\bin\java.exe"),
             Path(r"C:\Program Files\Android\Android Studio\jre\bin\java.exe"),
@@ -199,8 +200,73 @@ class Nexora:
             raise RuntimeError((result.stderr or result.stdout or "Команда Android SDK завершилась ошибкой.")[-2500:])
         return result.stdout
 
+
+    def download_file(self, url, target):
+        target = Path(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        request = urllib.request.Request(url, headers={"User-Agent": "NEXORA-BEDROCK-PC/0.3"})
+        with urllib.request.urlopen(request, timeout=60) as response, open(target, "wb") as output:
+            total = int(response.headers.get("Content-Length", "0") or 0)
+            done = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                output.write(chunk)
+                done += len(chunk)
+                if total:
+                    pct = int(done * 100 / total)
+                    self.set_runtime_status("ЗАГРУЗКА КОМПОНЕНТОВ: " + str(pct) + "%")
+        return target
+
+    def bootstrap_android_tools(self):
+        sdk = self.sdk_root
+        tools_zip = DATA / "commandlinetools-win.zip"
+        tools_url = "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip"
+        self.download_file(tools_url, tools_zip)
+        stage = DATA / "cmdline-tools-stage"
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+        stage.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(tools_zip, "r") as archive:
+            archive.extractall(stage)
+        extracted = stage / "cmdline-tools"
+        latest = sdk / "cmdline-tools" / "latest"
+        if latest.exists():
+            shutil.rmtree(latest, ignore_errors=True)
+        latest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(extracted), str(latest))
+        shutil.rmtree(stage, ignore_errors=True)
+        tools_zip.unlink(missing_ok=True)
+        self.sdkmanager = find_sdk_tool(sdk, "sdkmanager")
+        self.avdmanager = find_sdk_tool(sdk, "avdmanager")
+        if not self.sdkmanager or not self.avdmanager:
+            raise RuntimeError("Не удалось распаковать Android Command-line Tools.")
+        self.runtime_log("Загружаем Java Runtime 17…")
+        jre_zip = DATA / "nexora-java17.zip"
+        self.download_file("https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse", jre_zip)
+        jre_dir = DATA / "java-runtime"
+        if jre_dir.exists():
+            shutil.rmtree(jre_dir, ignore_errors=True)
+        jre_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(jre_zip, "r") as archive:
+            archive.extractall(jre_dir)
+        jre_zip.unlink(missing_ok=True)
+        java_exe = next(jre_dir.rglob("java.exe"), None)
+        if not java_exe:
+            raise RuntimeError("Java Runtime скачан, но java.exe не найден.")
+        self.java_home = str(java_exe.parent.parent)
+        self.runtime_log("Базовые инструменты NEXORA готовы. Начинаем установку Android Emulator.")
+
     def runtime_setup_worker(self):
         try:
+            self.sdk_root.mkdir(parents=True, exist_ok=True)
+            self.sdkmanager = find_sdk_tool(self.sdk_root, "sdkmanager")
+            self.avdmanager = find_sdk_tool(self.sdk_root, "avdmanager")
+            if not self.sdkmanager or not self.avdmanager:
+                self.runtime_log("Загружаем официальные Android Command-line Tools и Java Runtime…")
+                self.set_runtime_status("ЗАГРУЖАЕМ КОМПОНЕНТЫ NEXORA…")
+                self.bootstrap_android_tools()
             self.runtime_log("Android SDK: принимаем лицензии после подтверждения пользователя…")
             self.sdk_command(self.sdkmanager, ["--licenses"], input_text=("y\n" * 40), timeout=600)
             self.set_runtime_status("ЗАГРУЖАЕМ ANDROID EMULATOR…")
