@@ -26,13 +26,13 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private var tab = "ОБЗОР"
     private var busy = false
-    private val bg = Color.rgb(19, 27, 20)
-    private val surface = Color.argb(205, 34, 55, 39)
-    private val surface2 = Color.argb(220, 43, 65, 46)
-    private val green = Color.rgb(91, 174, 64)
-    private val pale = Color.rgb(224, 239, 218)
-    private val muted = Color.rgb(166, 190, 163)
-    private val border = Color.rgb(12, 18, 13)
+    private val bg = Color.rgb(13, 18, 30)
+    private val surface = Color.argb(205, 28, 33, 54)
+    private val surface2 = Color.argb(220, 37, 43, 70)
+    private val green = Color.rgb(112, 139, 255)
+    private val pale = Color.rgb(231, 234, 249)
+    private val muted = Color.rgb(158, 168, 193)
+    private val border = Color.rgb(45, 50, 79)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, stroke: Int = border, radius: Int = 10) =
@@ -169,30 +169,55 @@ class MainActivity : Activity() {
         body.addView(content, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
     private fun overview() {
-        addHeading("ТВОЯ БИБЛИОТЕКА MINECRAFT", "Управляй дополнениями, мирами и файлами в одном месте.")
-        val hero = vertical()
-        hero.addView(text("ТВОЙ MINECRAFT. ТВОИ ПРАВИЛА.", 19f, Color.WHITE, true))
-        hero.addView(text("ТВОЯ ПРИКЛЮЧЕНЧЕСКАЯ БИБЛИОТЕКА", 10f, green, true))
-        hero.addView(text("Импортируй .mcpack, .mcaddon, .mcworld и PNG-скины. Файлы сохраняются в библиотеке лаунчера.", 12f, pale))
-        val buttons = horizontal()
-        buttons.addView(action("↓ СКАЧАТЬ КОНТЕНТ", true) { downloadDialog() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
-        buttons.addView(action("▶ ОТКРЫТЬ ИГРУ") { launchGame() }, LinearLayout.LayoutParams(0, dp(46), 1f))
-        hero.addView(buttons); card(hero)
-
-        val files = importedFiles()
-        val stats = horizontal()
-        listOf("ФАЙЛЫ" to files.size.toString(), "MINECRAFT" to (version() ?: "НЕ НАЙДЕН"), "РЕЖИМ" to "OFFLINE").forEach { (k, v) ->
-            val box = vertical().apply {
-                background = shape(surface2, border, 8); setPadding(dp(10), dp(8), dp(10), dp(8))
-                addView(text(k, 9f, muted, true)); addView(text(v, 14f, green, true))
-            }
-            stats.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(7) })
+        val hero = vertical().apply {
+            background = getDrawable(R.drawable.nexora_hero)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            gravity = Gravity.CENTER_HORIZONTAL
         }
-        body.addView(stats)
-        body.addView(text("ПОСЛЕДНИЕ ИМПОРТЫ", 15f, pale, true).apply { setPadding(0, dp(14), 0, dp(5)) })
-        showFiles(files.take(4))
-        body.addView(text("Импортированный пакет хранится в библиотеке NEXORA. Нажми «Открыть», чтобы передать его официальному Minecraft.", 11f, muted))
+        hero.addView(text("MINECRAFT BEDROCK", 11f, Color.rgb(180,193,221), true).apply { gravity = Gravity.CENTER })
+        hero.addView(text("Версия  ${version() ?: "Minecraft не установлена"}   ▾", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = shape(Color.argb(195,21,43,48), Color.rgb(100,204,207), 9)
+            setPadding(dp(18),dp(9),dp(18),dp(9))
+            setOnClickListener { openMinecraftStore() }
+        }, LinearLayout.LayoutParams(-2, dp(42)).apply { gravity = Gravity.START; bottomMargin = dp(8) })
+        hero.addView(text("Играть", 34f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(8).toFloat(),0f,0f,Color.argb(150,100,160,255))
+        }, LinearLayout.LayoutParams(-1, dp(75)))
+        hero.addView(action("ОБНОВИТЬ", true) { openMinecraftStore() }, LinearLayout.LayoutParams(dp(150), dp(39)).apply { bottomMargin = dp(7) })
+        hero.addView(action("ОТМЕНА") { toast("Ничего не запущено.") }, LinearLayout.LayoutParams(dp(130), dp(37)))
+        hero.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(4)))
+        hero.addView(action("▶  ЗАПУСТИТЬ MINECRAFT", true) { launchGame() }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(9) })
+        val lower = horizontal()
+        val files = importedFiles()
+        val info = vertical()
+        info.addView(text("ТВОЯ БИБЛИОТЕКА", 14f, Color.WHITE, true))
+        info.addView(text("${files.size} файлов • ${version() ?: "Minecraft не найдена"}", 10f, muted))
+        lower.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        lower.addView(action("МОИ МОДЫ") { tab = "ДОПОЛНЕНИЯ"; render() })
+        lower.addView(action("КАТАЛОГ") { tab = "КАТАЛОГ"; render() })
+        body.addView(lower)
     }
+
+    private fun openMinecraftStore() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$game"))) }
+        catch (_: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$game"))) }
+            catch (_: Exception) { toast("Магазин приложений недоступен") }
+        }
+    }
+
+    private fun servers() {
+        addHeading("СЕРВЕРЫ", "Список серверов Minecraft Bedrock")
+        val box = vertical()
+        box.addView(text("ИГРАТЬ С ДРУЗЬЯМИ", 17f, Color.WHITE, true))
+        box.addView(text("IP-адреса и порты серверов можно добавлять непосредственно в Minecraft. Здесь появится твоя коллекция серверов.", 12f, pale))
+        box.addView(action("ОТКРЫТЬ MINECRAFT", true) { launchGame() })
+        card(box)
+    }
+
     private fun library(title: String, extensions: List<String>) {
         addHeading(title, "Локальные файлы и управление библиотекой.")
         body.addView(action("↓ СКАЧАТЬ ПО ССЫЛКЕ", true) { downloadDialog() }, LinearLayout.LayoutParams(-1, dp(44)))
@@ -648,7 +673,7 @@ class MainActivity : Activity() {
 
 
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.7.0")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.8.1")
         val prefs = getSharedPreferences("nexora_profile", MODE_PRIVATE)
         val profile = vertical()
         profile.addView(text("ПРОФИЛЬ ЛАУНЧЕРА", 15f, green, true))
