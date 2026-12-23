@@ -20,6 +20,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -136,6 +139,7 @@ class MainActivity : Activity() {
             "JAVA" to "☕",
             "ВЕРСИИ" to "◷",
             "СБОРКИ" to "▣",
+            "ПРОФИЛИ" to "▤",
             "МУЗЫКА" to "♫"
         )
         val navList = vertical()
@@ -207,6 +211,7 @@ class MainActivity : Activity() {
         when (tab) {
             "ОБЗОР" -> overview()
             "СБОРКИ" -> library("СБОРКИ", listOf("mcpack", "mcaddon", "mcworld", "zip"))
+            "ПРОФИЛИ" -> profilesPage()
             "ДОПОЛНЕНИЯ" -> library("ДОПОЛНЕНИЯ", listOf("mcaddon", "mcpack"))
             "РЕСУРСЫ" -> library("РЕСУРС-ПАКИ", listOf("mcpack"))
             "МИРЫ" -> library("МИРЫ", listOf("mcworld"))
@@ -786,6 +791,138 @@ class MainActivity : Activity() {
         val files = importedFiles().filter { it.name in names }
         showFiles(files)
         if (files.isEmpty()) body.addView(text("Нажимай ☆ рядом с файлом, чтобы добавить его сюда.", 12f, muted))
+    }
+
+
+    // Java profile workspaces: launcher-managed folders, independent of the installed Bedrock app.
+    private fun profilesRoot() = File(filesDir, "java_profiles").apply { mkdirs() }
+    private fun activeProfileName(): String {
+        val prefs = getSharedPreferences("nexora_java_profiles", MODE_PRIVATE)
+        val saved = prefs.getString("active", null)
+        val names = profilesRoot().listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
+        return if (saved != null && saved in names) saved else names.firstOrNull() ?: "Default"
+    }
+    private fun safeProfileName(value: String): String =
+        value.trim().replace(Regex("[^A-Za-z0-9 _.-]"), "").take(32).trim().ifBlank { "Profile" }
+
+    private fun profilesPage() {
+        addHeading("JAVA PROFILES", "Изолированные папки сборок, модов и ресурсов. Они не меняют установленный Minecraft Bedrock.")
+        val active = activeProfileName()
+        val hero = vertical().apply {
+            background = shape(Color.argb(220, 18, 45, 34), green, 13)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            addView(text("АКТИВНЫЙ ПРОФИЛЬ", 10f, pale, true))
+            addView(text(active, 21f, Color.WHITE, true))
+            addView(text("Файлы профиля хранятся отдельно в приложении NEXORA.", 10f, pale))
+        }
+        body.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        body.addView(action("＋  СОЗДАТЬ ПРОФИЛЬ", true) { createJavaProfile() })
+        body.addView(action("＋  ДОБАВИТЬ JAR / ZIP ИЗ БИБЛИОТЕКИ") { addLibraryFilesToProfile() })
+        body.addView(action("⇧  ЭКСПОРТИРОВАТЬ ПРОФИЛЬ В ZIP") { exportJavaProfile() })
+        val dirs = profilesRoot().listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() }.orEmpty()
+        body.addView(text("МОИ ПРОФИЛИ • ${dirs.size}", 11f, green, true).apply { setPadding(0, dp(12), 0, dp(5)) })
+        dirs.forEach { dir ->
+            val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+            val row = vertical().apply {
+                background = getDrawable(R.drawable.nexora_glass)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            row.addView(text(dir.name + if (dir.name == active) "  •  АКТИВЕН" else "", 14f, pale, true))
+            row.addView(text("${files.size} файлов • ${formatSize(files.sumOf { it.length() })}", 10f, muted))
+            val actions = horizontal()
+            if (dir.name != active) actions.addView(action("ВЫБРАТЬ", true) {
+                getSharedPreferences("nexora_java_profiles", MODE_PRIVATE).edit().putString("active", dir.name).apply()
+                toast("Активен профиль: ${dir.name}"); render()
+            })
+            actions.addView(action("ФАЙЛЫ") { showProfileFiles(dir) })
+            if (dir.name != "Default") actions.addView(action("УДАЛИТЬ") {
+                android.app.AlertDialog.Builder(this).setTitle("Удалить профиль?")
+                    .setMessage("Все файлы профиля «${dir.name}» будут удалены.")
+                    .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
+                        dir.deleteRecursively()
+                        if (active == dir.name) getSharedPreferences("nexora_java_profiles", MODE_PRIVATE).edit().remove("active").apply()
+                        render()
+                    }.show()
+            })
+            row.addView(actions)
+            body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        if (dirs.isEmpty()) body.addView(text("Создай профиль, чтобы начать собирать собственную Java-сборку.", 11f, muted))
+        body.addView(text("Важно: профили сейчас управляют файлами и архивами. Для запуска Java Minecraft на Android ещё требуется отдельный совместимый runtime и игровой движок; NEXORA не выдаёт файловый профиль за готовый запускатель Java.", 10f, muted))
+    }
+
+    private fun createJavaProfile() {
+        val field = EditText(this).apply { hint = "Например: Survival 1.21.1"; setSingleLine(true); setTextColor(pale) }
+        android.app.AlertDialog.Builder(this).setTitle("Новый Java-профиль").setView(field)
+            .setNegativeButton("Отмена", null).setPositiveButton("Создать") { _, _ ->
+                val name = safeProfileName(field.text.toString())
+                val dir = File(profilesRoot(), name)
+                if (dir.exists()) toast("Профиль с таким названием уже есть")
+                else {
+                    dir.mkdirs()
+                    getSharedPreferences("nexora_java_profiles", MODE_PRIVATE).edit().putString("active", name).apply()
+                    toast("Создан профиль: $name"); render()
+                }
+            }.show()
+    }
+
+    private fun addLibraryFilesToProfile() {
+        val files = importedFiles().filter { it.extension.lowercase() in listOf("jar", "zip", "mrpack") }
+        if (files.isEmpty()) { toast("Сначала импортируй JAR, ZIP или MRPACK в библиотеку"); return }
+        val labels = files.map { it.name }.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Добавить в профиль")
+            .setItems(labels) { _, which ->
+                val source = files[which]
+                val destDir = File(profilesRoot(), activeProfileName()).apply { mkdirs() }
+                val dest = File(destDir, source.name)
+                try {
+                    source.inputStream().use { input -> dest.outputStream().use { output -> input.copyTo(output) } }
+                    toast("Добавлено в ${activeProfileName()}: ${source.name}"); render()
+                } catch (e: Exception) { toast("Ошибка копирования: ${e.message}") }
+            }.show()
+    }
+
+    private fun showProfileFiles(dir: File) {
+        val files = dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name.lowercase() }.orEmpty()
+        val labels = files.map { "${it.name} • ${formatSize(it.length())}" }.toTypedArray()
+        if (files.isEmpty()) { toast("Профиль пока пуст"); return }
+        android.app.AlertDialog.Builder(this).setTitle(dir.name).setItems(labels) { _, which ->
+            val file = files[which]
+            android.app.AlertDialog.Builder(this).setTitle(file.name)
+                .setMessage("${formatSize(file.length())}\n${file.absolutePath}")
+                .setPositiveButton("Удалить") { _, _ -> file.delete(); render() }
+                .setNegativeButton("Закрыть", null).show()
+        }.show()
+    }
+
+    private fun exportJavaProfile() {
+        val name = activeProfileName()
+        val dir = File(profilesRoot(), name)
+        if (!dir.exists()) dir.mkdirs()
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "NEXORA-$name.zip")
+        }, 103)
+    }
+
+    private fun writeProfileZip(uri: Uri, name: String) {
+        val dir = File(profilesRoot(), name)
+        try {
+            contentResolver.openOutputStream(uri)?.use { raw ->
+                ZipOutputStream(raw).use { zip ->
+                    zip.putNextEntry(ZipEntry("nexora-profile.txt"))
+                    zip.write(("NEXORA Java profile: $name\nCreated by NEXORA BEDROCK").toByteArray())
+                    zip.closeEntry()
+                    dir.listFiles()?.filter { it.isFile }?.forEach { file ->
+                        zip.putNextEntry(ZipEntry(file.name))
+                        file.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                }
+            } ?: throw IllegalStateException("Не удалось открыть файл назначения")
+            toast("Профиль экспортирован: $name")
+        } catch (e: Exception) { toast("Ошибка экспорта: ${e.message}") }
     }
 
     private fun versions() {
