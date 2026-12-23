@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -26,6 +27,11 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private var tab = "ОБЗОР"
     private var busy = false
+    private var musicPlayer: MediaPlayer? = null
+    private var musicPrepared = false
+    private var musicUri: Uri? = null
+    private var musicTitle = "Песня не выбрана"
+    private var musicStatusView: TextView? = null
     private val bg = Color.rgb(13, 27, 43)
     private val surface = Color.argb(218, 16, 29, 46)
     private val surface2 = Color.argb(230, 25, 43, 64)
@@ -87,6 +93,9 @@ class MainActivity : Activity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         hideSystemUi()
         tab = state?.getString("tab") ?: "ОБЗОР"
+        val musicPrefs = getSharedPreferences("nexora_music", MODE_PRIVATE)
+        musicUri = musicPrefs.getString("uri", null)?.let { Uri.parse(it) }
+        musicTitle = musicPrefs.getString("title", "Песня не выбрана") ?: "Песня не выбрана"
         render()
     }
     override fun onSaveInstanceState(out: Bundle) {
@@ -126,7 +135,8 @@ class MainActivity : Activity() {
             "ИЗБРАННОЕ" to "★",
             "JAVA" to "☕",
             "ВЕРСИИ" to "◷",
-            "СБОРКИ" to "▣"
+            "СБОРКИ" to "▣",
+            "МУЗЫКА" to "♫"
         )
         val navList = vertical()
         navItems.forEach { (item, symbol) ->
@@ -145,6 +155,7 @@ class MainActivity : Activity() {
                     when(item) {
                         "ОБЗОР" -> "Главная"
                         "КАТАЛОГ" -> "Моды"
+                        "МУЗЫКА" -> "Музыка"
                         "СКИНЫ" -> "Скины"
                         "СЕРВЕРЫ" -> "Серверы"
                         "НАСТРОЙКИ" -> "Настройки"
@@ -206,6 +217,7 @@ class MainActivity : Activity() {
             "JAVA" -> javaCatalog()
             "СЕРВЕРЫ" -> servers()
             "НАСТРОЙКИ" -> settings()
+            "МУЗЫКА" -> musicPage()
         }
     }
 
@@ -303,6 +315,109 @@ class MainActivity : Activity() {
         quick.addView(action("КАТАЛОГ", true) { tab = "КАТАЛОГ"; render() },
             LinearLayout.LayoutParams(-2, dp(38)))
         body.addView(quick)
+    }
+
+    private fun musicPage() {
+        addHeading("NEXORA MUSIC", "Твой саундтрек для мира Bedrock • автоматический повтор")
+        val panel = vertical().apply {
+            background = shape(Color.rgb(13, 31, 48), green, 15)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        panel.addView(text("♫  ТВОЙ ПЛЕЙЛИСТ", 12f, green, true))
+        panel.addView(text(musicTitle, 20f, Color.WHITE, true).apply {
+            maxLines = 2
+            setPadding(0, dp(9), 0, dp(4))
+        })
+        musicStatusView = text(if (musicPrepared && musicPlayer?.isPlaying == true) "●  Сейчас играет" else if (musicUri == null) "Выбери аудиофайл с телефона" else "Трек готов к запуску", 11f, muted)
+        panel.addView(musicStatusView)
+        val controls = horizontal().apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(7)) }
+        controls.addView(action("▶  ИГРАТЬ", true) { startMusic() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+        controls.addView(action("Ⅱ  ПАУЗА") { pauseMusic() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) })
+        panel.addView(controls)
+        panel.addView(action("♫  ВЫБРАТЬ ПЕСНЮ", true) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }, 101)
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        val repeat = CheckBox(this).apply {
+            text = "Повторять бесконечно"
+            setTextColor(Color.WHITE)
+            buttonTintList = ColorStateList.valueOf(green)
+            isChecked = true
+            isEnabled = false
+        }
+        panel.addView(repeat)
+        panel.addView(text("ГРОМКОСТЬ", 10f, muted, true))
+        val volume = SeekBar(this).apply {
+            max = 100
+            progress = 75
+            progressTintList = ColorStateList.valueOf(green)
+            thumbTintList = ColorStateList.valueOf(green)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val level = progress.coerceIn(0, 100) / 100f
+                    musicPlayer?.setVolume(level, level)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        panel.addView(volume, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        val note = vertical()
+        note.addView(text("КАК ЭТО РАБОТАЕТ", 13f, green, true))
+        note.addView(text("Выбери MP3, M4A или другой поддерживаемый Android аудиофайл. NEXORA запомнит его и будет повторять без остановки, пока работает плеер.", 11f, pale))
+        note.addView(text("Музыка не вшивается в APK — используется твой файл с телефона.", 10f, muted))
+        card(note)
+    }
+
+    private fun startMusic() {
+        val uri = musicUri
+        if (uri == null) {
+            toast("Сначала выбери песню с телефона")
+            return
+        }
+        try {
+            if (musicPlayer != null && musicPrepared) {
+                musicPlayer?.start()
+                musicStatusView?.text = "●  Сейчас играет • повтор включён"
+                return
+            }
+            musicPlayer?.release()
+            musicPrepared = false
+            musicStatusView?.text = "Загружаем аудио…"
+            val player = MediaPlayer()
+            musicPlayer = player
+            player.isLooping = true
+            player.setVolume(0.75f, 0.75f)
+            player.setOnPreparedListener {
+                musicPrepared = true
+                it.start()
+                musicStatusView?.text = "●  Сейчас играет • повтор включён"
+            }
+            player.setOnErrorListener { _, _, _ ->
+                musicPrepared = false
+                musicStatusView?.text = "Не удалось воспроизвести этот формат"
+                toast("Не удалось открыть аудиофайл")
+                true
+            }
+            player.setDataSource(this, uri)
+            player.prepareAsync()
+        } catch (e: Exception) {
+            musicStatusView?.text = "Ошибка воспроизведения"
+            toast("Не удалось запустить песню: ${e.message ?: "ошибка"}")
+        }
+    }
+
+    private fun pauseMusic() {
+        try {
+            if (musicPlayer?.isPlaying == true) musicPlayer?.pause()
+            musicStatusView?.text = "Ⅱ  Пауза"
+        } catch (_: Exception) {
+            toast("Плеер ещё не готов")
+        }
     }
 
     private fun openMinecraftStore() {
@@ -853,9 +968,35 @@ class MainActivity : Activity() {
     private fun formatSize(bytes: Long): String = if (bytes < 1024) "$bytes Б" else String.format("%.1f МБ", bytes / 1024f / 1024f)
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
+    override fun onDestroy() {
+        try { musicPlayer?.release() } catch (_: Exception) {}
+        musicPlayer = null
+        musicPrepared = false
+        super.onDestroy()
+    }
+
     @Deprecated("Platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 101 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+            val title = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            } ?: "Моя песня"
+            try { musicPlayer?.release() } catch (_: Exception) {}
+            musicPlayer = null
+            musicPrepared = false
+            musicUri = uri
+            musicTitle = title
+            getSharedPreferences("nexora_music", MODE_PRIVATE).edit()
+                .putString("uri", uri.toString()).putString("title", title).apply()
+            render()
+            toast("Трек сохранён: $title")
+            return
+        }
         if (requestCode != 100 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         if (busy) return
