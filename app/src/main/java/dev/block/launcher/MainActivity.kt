@@ -192,10 +192,13 @@ class MainActivity : Activity() {
                 addView(text("Здесь пока пусто", 17f, pale, true).apply { gravity = Gravity.CENTER })
                 addView(text("Нажми «Импортировать», чтобы добавить контент.", 11f, muted).apply { gravity = Gravity.CENTER })
             }
-            card(empty); return
+            empty.background = getDrawable(R.drawable.nexora_glass)
+            empty.setPadding(dp(12), dp(14), dp(12), dp(14))
+            container.addView(empty, LinearLayout.LayoutParams(-1, -2))
+            return
         }
         files.forEach { file ->
-            val row = horizontal().apply { background = shape(surface, border, 8); setPadding(dp(10), dp(6), dp(5), dp(6)) }
+            val row = horizontal().apply { background = getDrawable(R.drawable.nexora_glass); setPadding(dp(10), dp(6), dp(5), dp(6)) }
             val info = vertical()
             info.addView(text(file.name, 13f, pale, true))
             info.addView(text("${file.extension.uppercase()}  •  ${formatSize(file.length())}", 10f, muted))
