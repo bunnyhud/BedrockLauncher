@@ -5,9 +5,7 @@
             <gradient android:angle="270" android:startColor="#263D2A" android:centerColor="#17271C" android:endColor="#0B120E"/>
         </shape>
     </item>
-    <item>
-        <item android:drawable="@drawable/nexora_landscape"/>
-    </item>
+    <item android:drawable="@drawable/nexora_landscape"/>
     <item android:gravity="top">
         <shape android:shape="rectangle">
             <gradient android:angle="270" android:startColor="#33111B13" android:endColor="#00111B13"/>
