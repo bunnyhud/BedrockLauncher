@@ -236,7 +236,7 @@ class MainActivity : Activity() {
             info.addView(text("${file.extension.uppercase()}  •  ${formatSize(file.length())}", 10f, muted))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(action(if (isFavorite(file)) "★" else "☆") { toggleFavorite(file); render() })
-            row.addView(action(if (file.extension.equals("jar", true)) "JAR" else "ОТКРЫТЬ") { if (file.extension.equals("jar", true)) toast("JAR сохранён для Java-сборки") else openInMinecraft(file) })
+            row.addView(action(if (file.extension.equals("jar", true) || file.extension.equals("mrpack", true)) "JAVA" else "ОТКРЫТЬ") { if (file.extension.equals("jar", true) || file.extension.equals("mrpack", true)) toast("Файл сохранён для Java-сборки") else openInMinecraft(file) })
             row.addView(action("×") { confirmDelete(file) })
             container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
@@ -294,7 +294,7 @@ class MainActivity : Activity() {
                 val rawName = (fromHeader ?: fromUrl ?: "download.bin").substringAfterLast('/').trim()
                 val clean = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val ext = clean.substringAfterLast('.', "").lowercase()
-                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar")) {
+                require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar", "mrpack")) {
                     "Тип файла не поддерживается. Нужен mcpack, mcaddon, mcworld, png или zip."
                 }
                 val dir = File(filesDir, "library").apply { mkdirs() }
@@ -555,7 +555,7 @@ class MainActivity : Activity() {
                 } ?: "content"
                 val ext = name.substringAfterLast('.', "").lowercase()
                 require(ext in listOf("mcpack", "mcaddon", "mcworld", "png", "zip", "jar")) {
-                    "Поддерживаются .mcpack, .mcaddon, .mcworld, .png, .zip и .jar"
+                    "Поддерживаются .mcpack, .mcaddon, .mcworld, .png, .zip, .jar и .mrpack"
                 }
                 val dir = File(filesDir, "library").apply { mkdirs() }
                 val clean = name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "content.$ext" }
