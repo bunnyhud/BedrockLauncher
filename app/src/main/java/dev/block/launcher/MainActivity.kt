@@ -26,13 +26,13 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private var tab = "ОБЗОР"
     private var busy = false
-    private val bg = Color.rgb(13, 18, 30)
-    private val surface = Color.argb(205, 28, 33, 54)
-    private val surface2 = Color.argb(220, 37, 43, 70)
-    private val green = Color.rgb(112, 139, 255)
-    private val pale = Color.rgb(231, 234, 249)
-    private val muted = Color.rgb(158, 168, 193)
-    private val border = Color.rgb(45, 50, 79)
+    private val bg = Color.rgb(13, 27, 43)
+    private val surface = Color.argb(218, 16, 29, 46)
+    private val surface2 = Color.argb(230, 25, 43, 64)
+    private val green = Color.rgb(77, 166, 255)
+    private val pale = Color.rgb(255, 255, 255)
+    private val muted = Color.rgb(165, 184, 205)
+    private val border = Color.rgb(42, 55, 71)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, stroke: Int = border, radius: Int = 10) =
@@ -97,17 +97,18 @@ class MainActivity : Activity() {
         val root = vertical().apply { setBackgroundResource(R.drawable.nexora_background); setPadding(dp(18), dp(10), dp(18), dp(10)); fitsSystemWindows = true }
         val shell = horizontal().apply { gravity = Gravity.TOP }
         val sidebar = vertical().apply {
-            background = shape(Color.argb(225, 12, 24, 16), Color.argb(150, 100, 145, 92), 16)
+            background = shape(Color.argb(235, 13, 27, 43), Color.argb(190, 77, 166, 255), 16)
             setPadding(dp(7), dp(9), dp(7), dp(9))
         }
-        sidebar.addView(text("N", 25f, green, true).apply {
+        sidebar.addView(text("◆", 23f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(38, 75, 39), green, 12)
+            background = shape(Color.rgb(38, 91, 153), Color.rgb(77, 166, 255), 12)
             setPadding(dp(12), dp(5), dp(12), dp(5))
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(4) })
+        sidebar.addView(text("NEXORA", 10f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(25)).apply { bottomMargin = dp(8) })
         val navItems = listOf(
             "ОБЗОР" to "⌂", "СБОРКИ" to "▣", "ДОПОЛНЕНИЯ" to "✣",
-            "РЕСУРСЫ" to "▧", "МИРЫ" to "◈", "СКИНЫ" to "♟",
+            "РЕСУРСЫ" to "▧", "МИРЫ" to "◈", "СКИНЫ" to "♟", "СЕРВЕРЫ" to "◎",
             "КАТАЛОГ" to "⇩", "ИЗБРАННОЕ" to "★", "ВЕРСИИ" to "◷",
             "JAVA" to "☕", "НАСТРОЙКИ" to "⚙"
         )
@@ -120,7 +121,7 @@ class MainActivity : Activity() {
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                 setTextColor(if (selected) Color.WHITE else muted)
                 gravity = Gravity.CENTER
-                background = shape(if (selected) Color.argb(220, 65, 130, 53) else Color.TRANSPARENT,
+                background = shape(if (selected) Color.argb(225, 35, 91, 150) else Color.TRANSPARENT,
                     if (selected) green else Color.TRANSPARENT, 9)
                 setPadding(dp(2), dp(5), dp(2), dp(5))
                 setOnClickListener { if (tab != item) { tab = item; render() } }
@@ -133,10 +134,20 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         shell.addView(sidebar, LinearLayout.LayoutParams(dp(88), -1).apply { rightMargin = dp(12) })
         val workspace = vertical()
-        val status = text(if (version() == null) "●  ИГРА НЕ НАЙДЕНА" else "●  MINECRAFT ${version()}", 10f, green, true)
-        status.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        status.setPadding(0, dp(2), dp(4), dp(8))
-        workspace.addView(status)
+        val topBar = horizontal().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        val profile = horizontal().apply {
+            background = shape(Color.argb(190, 16, 31, 49), Color.argb(130, 77, 166, 255), 22)
+            setPadding(dp(7), dp(4), dp(13), dp(4))
+        }
+        profile.addView(TextView(this).apply {
+            text = "N"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = shape(Color.rgb(54, 100, 174), Color.rgb(120, 194, 255), 30)
+        }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(8) })
+        profile.addView(text("Игрок NEXORA", 12f, Color.WHITE, true))
+        topBar.addView(profile)
+        topBar.addView(text(if (version() == null) "  • OFFLINE" else "  • MINECRAFT ${version()}", 10f, green, true))
+        workspace.addView(topBar, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(5) })
         body = vertical()
         workspace.addView(ScrollView(this).apply { isFillViewport = true; addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
         shell.addView(workspace, LinearLayout.LayoutParams(0, -1, 1f))
@@ -150,6 +161,7 @@ class MainActivity : Activity() {
             "РЕСУРСЫ" -> library("РЕСУРС-ПАКИ", listOf("mcpack"))
             "МИРЫ" -> library("МИРЫ", listOf("mcworld"))
             "СКИНЫ" -> library("СКИНЫ", listOf("png"))
+            "СЕРВЕРЫ" -> servers()
             "КАТАЛОГ" -> catalog()
             "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
@@ -174,21 +186,24 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(12), dp(18), dp(12))
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        hero.addView(text("MINECRAFT BEDROCK", 11f, Color.rgb(180,193,221), true).apply { gravity = Gravity.CENTER })
+        hero.addView(text("NEXORA  •  MINECRAFT BEDROCK", 12f, Color.rgb(204,222,244), true).apply { gravity = Gravity.CENTER })
         hero.addView(text("Версия  ${version() ?: "Minecraft не установлена"}   ▾", 14f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.argb(195,21,43,48), Color.rgb(100,204,207), 9)
+            background = shape(Color.argb(220,13,27,43), Color.rgb(77,166,255), 9)
             setPadding(dp(18),dp(9),dp(18),dp(9))
             setOnClickListener { openMinecraftStore() }
         }, LinearLayout.LayoutParams(-2, dp(42)).apply { gravity = Gravity.START; bottomMargin = dp(8) })
-        hero.addView(text("Играть", 34f, Color.WHITE, true).apply {
+        hero.addView(text("Играть", 38f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            setShadowLayer(dp(8).toFloat(),0f,0f,Color.argb(150,100,160,255))
-        }, LinearLayout.LayoutParams(-1, dp(75)))
-        hero.addView(action("ОБНОВИТЬ", true) { openMinecraftStore() }, LinearLayout.LayoutParams(dp(150), dp(39)).apply { bottomMargin = dp(7) })
-        hero.addView(action("ОТМЕНА") { toast("Ничего не запущено.") }, LinearLayout.LayoutParams(dp(130), dp(37)))
-        hero.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(4)))
-        hero.addView(action("▶  ЗАПУСТИТЬ MINECRAFT", true) { launchGame() }, LinearLayout.LayoutParams(-1, dp(48)))
+            setShadowLayer(dp(10).toFloat(),0f,0f,Color.argb(185,77,166,255))
+            setOnClickListener { launchGame() }
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val heroActions = horizontal().apply { gravity = Gravity.CENTER }
+        heroActions.addView(action("ОБНОВИТЬ", true) { openMinecraftStore() }, LinearLayout.LayoutParams(dp(150), dp(42)).apply { rightMargin = dp(10) })
+        heroActions.addView(action("ОТМЕНА") { toast("Ничего не запущено.") }, LinearLayout.LayoutParams(dp(130), dp(42)))
+        hero.addView(heroActions)
+        hero.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(7)))
+        hero.addView(action("▶  ЗАПУСТИТЬ MINECRAFT", true) { launchGame() }, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(9) })
         val lower = horizontal()
         val files = importedFiles()
