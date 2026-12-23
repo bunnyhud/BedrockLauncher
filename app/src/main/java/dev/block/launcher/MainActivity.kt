@@ -415,7 +415,7 @@ class MainActivity : Activity() {
                 val links = regex.findAll(html).map { it.groupValues[1] }.distinct().map { address ->
                     val name = try { java.net.URLDecoder.decode(address.substringAfterLast('/').replace("+", "%2B"), "UTF-8") } catch (_: Exception) { address.substringAfterLast('/') }
                     name to address.replace(" ", "%20")
-                }.filter { val n = it.first.lowercase(); n.endsWith(".mcpack") || n.endsWith(".mcaddon") || n.endsWith(".mcworld") || n.endsWith(".mctemplate") }
+                }.filter { val n = it.first.lowercase(); n.endsWith(".mcpack") || n.endsWith(".mcaddon") || n.endsWith(".mcworld") || n.endsWith(".mctemplate") }.toList()
                 runOnUiThread {
                     if (links.isEmpty()) {
                         android.app.AlertDialog.Builder(this).setTitle("Файл не найден")
