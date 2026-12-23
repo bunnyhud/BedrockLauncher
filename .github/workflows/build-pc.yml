@@ -1,0 +1,24 @@
+name: Build NEXORA BEDROCK PC
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "pc/**"
+      - ".github/workflows/build-pc.yml"
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name NEXORA-BEDROCK-PC pc/nexora_pc.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-BEDROCK-PC-Windows
+          path: dist/NEXORA-BEDROCK-PC.exe
+          if-no-files-found: error
