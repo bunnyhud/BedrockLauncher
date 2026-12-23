@@ -217,7 +217,7 @@ class MainActivity : Activity() {
                 connection.connect()
                 require(connection.responseCode in 200..299) { "Сервер ответил: HTTP ${connection.responseCode}" }
                 val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
-                val fromHeader = Regex("filename\*?=(?:UTF-8''|\\\")?([^;\\\"]+)").find(disposition)?.groupValues?.getOrNull(1)
+                val fromHeader = Regex("filename=([^;]+)", RegexOption.IGNORE_CASE).find(disposition)?.groupValues?.getOrNull(1)?.trim()?.trim('"')
                 val fromUrl = parsed.path.substringAfterLast('/').takeIf { it.isNotBlank() }
                 val rawName = (fromHeader ?: fromUrl ?: "download.bin").substringAfterLast('/').trim()
                 val clean = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
