@@ -2,7 +2,7 @@
 
 **Minecraft Bedrock content manager for Android** — landscape-first, Minecraft-inspired interface.
 
-## Version 0.4.0
+## Version 0.6.0
 - NEXORA BEDROCK branding and custom N avatar.
 - Landscape Android interface with overview and content sections.
 - Local private library for imported .mcpack, .mcaddon, .mcworld, PNG skin files and ZIP archives.
@@ -31,3 +31,11 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 This is an early content-manager build, not a standalone Minecraft distribution. Imported content is stored in the app's private library and handed to the official game; Android/Minecraft version behavior may vary. The app does not download Minecraft or install/downgrade arbitrary APK versions. Game updates are handled by the official store. Content downloads currently accept direct HTTPS file URLs; a curated browsable catalog and ZIP extraction are planned next.
 
 The APK size should grow from real features, assets and offline content—not meaningless padding.
+
+
+## NEXORA 0.6.0
+
+- Custom voxel-inspired landscape background and translucent glass panels.
+- Material Design buttons and a dark green visual theme.
+- Live search in content library tabs.
+- Persistent favorites, HTTPS downloads and Minecraft version detection.
