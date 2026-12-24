@@ -28,7 +28,8 @@ No FCL APK binaries or proprietary signing material are copied by this integrati
 
 - Added an app-private Android JRE import manager for `.tar.xz` archives.
 - The importer reads OpenJDK `release` metadata, checks the runtime CPU architecture against the device ABI, requires `release` and `bin/java`, and extracts into `files/java_runtimes`.
-- Extraction rejects absolute paths and traversal, checks relative symlink targets remain inside the runtime directory, and enforces a 1 GiB unpacked-size ceiling.
+- Extraction rejects absolute paths and traversal, checks relative symlink targets remain inside the runtime directory, enforces a 1 GiB unpacked-size ceiling and a 100,000-entry ceiling, and restores executable bits from archive metadata.
+- Runtime replacement is transactional: an existing installation is moved aside and restored if the new runtime cannot be installed.
 - Added a Java tab panel to import and list installed runtimes.
 - Added Commons Compress and XZ support, and enabled pull-request APK builds in GitHub Actions.
 
@@ -42,7 +43,7 @@ This is a runtime-management foundation only; it does not yet execute the import
 - Android OpenJDK build project: https://github.com/FCL-Team/Android-OpenJDK-Build
 - LWJGL Android adaptations: https://github.com/FCL-Team/lwjgl3
 
-FCL documents HMCL-derived launcher logic, Amethyst-Android for JVM startup/rendering, Android OpenJDK runtimes, and LWJGL/native modules as separate required pieces. NEXORA has not copied or linked these upstream modules into its application yet.
+FCL documents HMCL-derived launcher logic, Amethyst-Android for JVM startup/rendering, Android OpenJDK runtimes, and LWJGL/native modules as separate required pieces. Its current Gradle build includes `:FCL`, `:Terracotta`, `:ZipFileSystem`, and versioned `:LWJGL:lwjgl-3.3.3` / `:LWJGL:lwjgl-3.4.1` modules. The app module builds JNI through CMake and pins NDK `27.0.12077973`; ABI filtering also applies to JRE assets and native libraries. Its upstream build script contains FCL-specific signing configuration and app identity, so NEXORA must not import those signing files or reuse its package identity. NEXORA has not copied or linked these upstream modules into its application yet.
 
 ## Integration phases
 
@@ -53,7 +54,8 @@ FCL documents HMCL-derived launcher logic, Amethyst-Android for JVM startup/rend
 
 2. **Runtime and native backend**
    - [x] Import a compatible Android JRE archive into app-private storage and verify its metadata/ABI.
-   - [ ] Integrate the Android JVM startup/backend and its JNI bridge.
+   - [ ] Integrate the Android JVM startup/backend and its JNI bridge, initially as a separately reviewed module boundary rather than copying FCL's entire Android app module.
+   - [ ] Reconcile upstream Gradle modules, CMake/NDK requirements, package namespaces, manifest providers and app resources with NEXORA's existing app.
    - [ ] Build for ARM64 first; keep ABI-specific native libraries out of other ABI packages.
    - [ ] Add archive checksum/signature verification against trusted release metadata.
    - Do not bundle all Java versions or all ABIs in the first mobile APK.
