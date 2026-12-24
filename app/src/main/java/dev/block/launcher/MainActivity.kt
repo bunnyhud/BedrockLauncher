@@ -1281,17 +1281,51 @@ Created by NEXORA BEDROCK").toByteArray())
                 runOnUiThread {
                     if (tab != "JAVA") return@runOnUiThread
                     val details = "Тип: ${version.type.uppercase()}\nДата: ${version.releaseTime}\nБиблиотек: $libraries\nAsset index: $assets\nРазмер client.jar: ${if (size > 0) "%.1f МБ".format(size / 1048576.0) else "не указан"}\n\nВерсия сохранена как выбранная."
-                    android.app.AlertDialog.Builder(this)
+                    val installed = JavaGameFiles.installedClient(this, version.id)
+                    val dialog = android.app.AlertDialog.Builder(this)
                         .setTitle("Minecraft Java ${version.id}")
-                        .setMessage(details)
+                        .setMessage(details + if (installed != null) "\\n\\nClient JAR уже загружен и проверен." else "\\n\\nClient JAR ещё не загружен.")
                         .setNegativeButton("Закрыть", null)
-                        .setPositiveButton("Скопировать URL client.jar") { _, _ ->
+                        .setNeutralButton("Копировать URL") { _, _ ->
                             if (clientUrl.startsWith("https://")) {
                                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Minecraft client.jar", clientUrl))
                                 toast("URL скопирован")
                             } else toast("Ссылка client.jar отсутствует")
-                        }.show()
+                        }
+                        .setPositiveButton(if (installed != null) "СКАЧАНО" else "СКАЧАТЬ CLIENT.JAR", null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                            isEnabled = installed == null
+                            setOnClickListener {
+                                isEnabled = false
+                                text = "ЗАГРУЗКА…"
+                                toast("Загружаем Minecraft ${version.id}…")
+                                Thread {
+                                    try {
+                                        val file = JavaGameFiles.downloadClient(this@MainActivity, version.id, metadata)
+                                        runOnUiThread {
+                                            if (!isFinishing) {
+                                                toast("Client JAR загружен и проверен: ${file.length() / 1048576} МБ")
+                                                dialog.dismiss()
+                                                inspectOfficialJavaVersion(version)
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        runOnUiThread {
+                                            if (!isFinishing) {
+                                                toast("Ошибка загрузки: ${e.message ?: "ошибка"}")
+                                                isEnabled = true
+                                                text = "ПОВТОРИТЬ"
+                                            }
+                                        }
+                                    }
+                                }.start()
+                            }
+                        }
+                    }
+                    dialog.show()
                 }
             } catch (e: Exception) {
                 runOnUiThread { toast("Не удалось прочитать версию: ${e.message ?: "ошибка"}") }
