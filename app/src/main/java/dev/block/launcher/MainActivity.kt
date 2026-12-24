@@ -1153,6 +1153,18 @@ Created by NEXORA BEDROCK").toByteArray())
         }
         body.addView(runtimePanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
+        val versionPanel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        versionPanel.addView(text("ОФИЦИАЛЬНЫЕ ВЕРСИИ MINECRAFT JAVA", 14f, green, true))
+        versionPanel.addView(text("Каталог Release и Snapshot из официального манифеста Mojang.", 10f, pale))
+        versionPanel.addView(action("↻  ОБНОВИТЬ СПИСОК ВЕРСИЙ", true) {
+            loadOfficialJavaVersions(versionPanel)
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        body.addView(versionPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        loadOfficialJavaVersions(versionPanel)
+
         val intro = vertical()
         intro.addView(text("MODRINTH • JAVA HUB", 16f, Color.WHITE, true))
         intro.addView(text("Выбирай тип контента, загрузчик и версию игры. NEXORA найдёт совместимые проекты и сохранит выбранный файл в библиотеку. Файлы JAR/ZIP не запускаются на Android.", 11f, pale))
@@ -1217,6 +1229,74 @@ Created by NEXORA BEDROCK").toByteArray())
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
         }, LinearLayout.LayoutParams(-1, dp(40)))
         body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Установка Java runtime и запуск Java-игр требуют отдельного игрового окружения.", 10f, muted))
+    }
+
+    private fun loadOfficialJavaVersions(target: LinearLayout) {
+        target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+        target.addView(text("Загружаем официальный список…", 10f, muted))
+        Thread {
+            try {
+                val versions = JavaVersionCatalog.latest()
+                runOnUiThread {
+                    if (tab != "JAVA") return@runOnUiThread
+                    target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+                    target.addView(text("НАЙДЕНО ВЕРСИЙ: ${versions.size}", 10f, green, true))
+                    versions.forEach { version ->
+                        val row = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
+                        val kind = if (version.type == "release") "RELEASE" else "SNAPSHOT"
+                        row.addView(text("${version.id}  •  $kind", 11f, pale, true),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                        row.addView(action("ВЫБРАТЬ") {
+                            inspectOfficialJavaVersion(version)
+                        })
+                        target.addView(row, LinearLayout.LayoutParams(-1, dp(38)))
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (tab == "JAVA") {
+                        target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+                        target.addView(text("Не удалось получить манифест: ${e.message ?: "ошибка сети"}", 10f, Color.rgb(255, 170, 120)))
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun inspectOfficialJavaVersion(version: JavaVersionCatalog.Version) {
+        Thread {
+            try {
+                val metadata = JavaVersionCatalog.metadata(version)
+                val downloads = metadata.optJSONObject("downloads")
+                val client = downloads?.optJSONObject("client")
+                val clientUrl = client?.optString("url").orEmpty()
+                val size = client?.optLong("size", 0L) ?: 0L
+                val libraries = metadata.optJSONArray("libraries")?.length() ?: 0
+                val assets = metadata.optJSONObject("assetIndex")?.optString("id") ?: "не указан"
+                getSharedPreferences("nexora_java", MODE_PRIVATE).edit()
+                    .putString("selected_official_version", version.id)
+                    .putString("selected_official_version_type", version.type)
+                    .putString("selected_official_version_metadata", version.url)
+                    .apply()
+                runOnUiThread {
+                    if (tab != "JAVA") return@runOnUiThread
+                    val details = "Тип: ${version.type.uppercase()}\nДата: ${version.releaseTime}\nБиблиотек: $libraries\nAsset index: $assets\nРазмер client.jar: ${if (size > 0) "%.1f МБ".format(size / 1048576.0) else "не указан"}\n\nВерсия сохранена как выбранная."
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Minecraft Java ${version.id}")
+                        .setMessage(details)
+                        .setNegativeButton("Закрыть", null)
+                        .setPositiveButton("Скопировать URL client.jar") { _, _ ->
+                            if (clientUrl.startsWith("https://")) {
+                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Minecraft client.jar", clientUrl))
+                                toast("URL скопирован")
+                            } else toast("Ссылка client.jar отсутствует")
+                        }.show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Не удалось прочитать версию: ${e.message ?: "ошибка"}") }
+            }
+        }.start()
     }
 
     private fun searchModrinth(term: String) {
