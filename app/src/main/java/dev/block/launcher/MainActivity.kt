@@ -980,7 +980,7 @@ class MainActivity : Activity() {
         ))
         if (packageInfo != null) {
             val buildCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
-            val apkFile = File(packageInfo.applicationInfo.sourceDir)
+            val apkFile = File(packageInfo.applicationInfo?.sourceDir.orEmpty())
             val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
             val launchable = packageManager.getLaunchIntentForPackage(game) != null
             panel.addView(text("BUILD $buildCode  •  APK ${formatSize(apkFile.length())}", 10f, muted, true))
@@ -1005,7 +1005,7 @@ class MainActivity : Activity() {
             body.addView(action("⚙  УПРАВЛЯТЬ УСТАНОВКОЙ BEDROCK", false) {
                 try {
                     startActivity(Intent(
-                        Intent.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:$game")
                     ))
                 } catch (_: Exception) { toast("Не удалось открыть настройки приложения") }
