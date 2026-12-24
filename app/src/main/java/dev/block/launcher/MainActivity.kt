@@ -705,7 +705,8 @@ class MainActivity : Activity() {
                             .setNegativeButton("ЗАКРЫТЬ", null).show()
                     } else if (links.size == 1) {
                         android.app.AlertDialog.Builder(this).setTitle("Скачать " + title + "?")
-                            .setMessage(links[0].first + "\nФайл попадёт в библиотеку NEXORA.")
+                            .setMessage(links[0].first + "
+Файл попадёт в библиотеку NEXORA.")
                             .setNegativeButton("ОТМЕНА", null)
                             .setPositiveButton("СКАЧАТЬ") { _, _ -> downloadFile(links[0].second) }.show()
                     } else {
@@ -922,7 +923,8 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle(dir.name).setItems(labels) { _, which ->
             val file = files[which]
             android.app.AlertDialog.Builder(this).setTitle(file.name)
-                .setMessage("${formatSize(file.length())}\n${file.absolutePath}")
+                .setMessage("${formatSize(file.length())}
+${file.absolutePath}")
                 .setPositiveButton("Удалить") { _, _ -> file.delete(); render() }
                 .setNegativeButton("Закрыть", null).show()
         }.show()
@@ -980,7 +982,8 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(uri)?.use { raw ->
                 ZipOutputStream(raw).use { zip ->
                     zip.putNextEntry(ZipEntry("nexora-profile.txt"))
-                    zip.write(("NEXORA Java profile: $name\nCreated by NEXORA BEDROCK").toByteArray())
+                    zip.write(("NEXORA Java profile: $name
+Created by NEXORA BEDROCK").toByteArray())
                     zip.closeEntry()
                     dir.listFiles()?.filter { it.isFile }?.forEach { file ->
                         zip.putNextEntry(ZipEntry(file.name))
@@ -1089,7 +1092,9 @@ class MainActivity : Activity() {
 
     private fun javaCatalog() {
         addHeading("JAVA EDITION", "Java-каталог, профили и управление Android JRE.")
-        body.addView(action("⚙  НАСТРОЙКИ JAVA", true) { tab = "JAVA_SETTINGS"; render() },\n            LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })\n        val runtimePanel = vertical().apply {
+        body.addView(action("⚙  НАСТРОЙКИ JAVA", true) { tab = "JAVA_SETTINGS"; render() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+        val runtimePanel = vertical().apply {
             background = getDrawable(R.drawable.nexora_glass)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
