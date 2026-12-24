@@ -1,0 +1,17 @@
+Bundled Android ARM64 OpenJDK runtimes
+
+This application build downloads the following runtime archives from the upstream
+AngelAuraMC OpenJDK build release and verifies each archive with a pinned SHA-256
+checksum before packaging it:
+
+- jre17-android-arm64.tar.xz
+- jre21-android-arm64.tar.xz
+- jre25-android-arm64.tar.xz
+
+Upstream build scripts and source information:
+https://github.com/AngelAuraMC/angelauramc-openjdk-build
+
+These runtime archives contain OpenJDK and associated components. Their individual
+license and legal notices remain applicable. Consult the license/legal files supplied
+inside the runtime archives and the upstream source repository. This notice does not
+replace or modify any component license.

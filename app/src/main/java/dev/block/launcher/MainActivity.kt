@@ -1116,6 +1116,17 @@ class MainActivity : Activity() {
             }, 104)
         }, LinearLayout.LayoutParams(-1, dp(42)))
         body.addView(text("Поддерживаются ZIP и TAR.XZ с Android ARM64 (aarch64) Runtime. Обычный Windows/Linux JRE не подойдёт. Импортируй архив только из доверенного источника: NEXORA проверит архитектуру libjvm.so и наличие bin/java.", 10f, muted))
+        body.addView(text("JAVA RUNTIME ВНУТРИ NEXORA", 11f, green, true))
+        body.addView(text("В эту сборку включены проверенные Android ARM64 OpenJDK 17, 21 и 25. Установи нужную версию в память приложения одним нажатием.", 10f, muted))
+        listOf(17, 21, 25).forEach { major ->
+            val exists = compatibleJavaRuntime(major) != null
+            body.addView(action(
+                if (exists) "✓  JAVA $major УСТАНОВЛЕНА • ПЕРЕУСТАНОВИТЬ" else "⬇  УСТАНОВИТЬ JAVA $major ИЗ NEXORA",
+                exists
+            ) {
+                installBundledJavaRuntime(major)
+            }, LinearLayout.LayoutParams(-1, dp(37)).apply { bottomMargin = dp(3) })
+        }
         body.addView(text("СКАЧАТЬ ПРОВЕРЕННЫЙ ANDROID ARM64 RUNTIME", 11f, green, true))
         body.addView(text("Официальные сборки OpenJDK от AngelAuraMC. NEXORA проверит SHA-256 архива перед распаковкой. Размер загрузки — примерно 26–38 МБ.", 10f, muted))
         listOf(8, 17, 21, 25).forEach { major ->
@@ -1752,6 +1763,71 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     busy = false
                     toast("Runtime не импортирован: ${e.message ?: "ошибка архива"}")
+                }
+            }
+        }.start()
+    }
+
+    private fun installBundledJavaRuntime(major: Int) {
+        if (busy) { toast("Дождись завершения текущей операции"); return }
+        val bundled = when (major) {
+            17 -> Triple(
+                "runtimes/jre17-android-arm64.tar.xz",
+                "e162c860fe05ee4a4e4af7606437419879f6c748386a7b09fa77d10db6a64091",
+                "jre17-android-arm64.tar.xz"
+            )
+            21 -> Triple(
+                "runtimes/jre21-android-arm64.tar.xz",
+                "8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe",
+                "jre21-android-arm64.tar.xz"
+            )
+            25 -> Triple(
+                "runtimes/jre25-android-arm64.tar.xz",
+                "d3eb7afe2240c26728a1bb440502c5f18ac3883e932d202dd7f0c9bcbbce4c37",
+                "jre25-android-arm64.tar.xz"
+            )
+            else -> { toast("Встроенный Runtime для Java $major отсутствует"); return }
+        }
+        if (!android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+            toast("Встроенные Runtime предназначены для Android ARM64")
+            return
+        }
+        busy = true
+        toast("Подготавливаем встроенную Java $major…")
+        Thread {
+            var archive: File? = null
+            try {
+                val target = File(cacheDir, bundled.third)
+                archive = target
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                var copied = 0L
+                assets.open(bundled.first).use { input ->
+                    target.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            require(copied <= 60L * 1024 * 1024) { "Встроенный Runtime превышает лимит размера" }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                require(actualHash.equals(bundled.second, true)) {
+                    "Проверка SHA-256 встроенной Java $major не пройдена"
+                }
+                runOnUiThread {
+                    busy = false
+                    toast("Java $major проверена. Устанавливаем…")
+                    importJavaRuntime(Uri.fromFile(target))
+                }
+            } catch (e: Exception) {
+                archive?.delete()
+                runOnUiThread {
+                    busy = false
+                    toast("Не удалось установить встроенную Java $major: ${e.message ?: "ошибка"}")
                 }
             }
         }.start()
