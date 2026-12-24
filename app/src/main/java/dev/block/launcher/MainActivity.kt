@@ -1287,6 +1287,10 @@ Created by NEXORA BEDROCK").toByteArray())
                     val assetsReady = prefs.getBoolean("java_assets_${version.id}", false)
                     val indexId = metadata.optJSONObject("assetIndex")?.optString("id").orEmpty()
                     val indexReady = indexId.isNotBlank() && File(filesDir, "java_versions/${version.id}/assets/indexes/$indexId.json").isFile
+                    val statusText = "Client JAR: ${if (installed != null) "готов" else "не загружен"}" +
+                        "\nБиблиотеки: ${if (librariesReady) "загружены" else "не загружены"}" +
+                        "\nAsset index: ${if (indexReady) "готов" else "не загружен"}" +
+                        "\nAssets: ${if (assetsReady) "загружены" else "не загружены"}"
                     val nextAction = when {
                         installed == null -> "СКАЧАТЬ CLIENT.JAR"
                         !librariesReady -> "СКАЧАТЬ БИБЛИОТЕКИ"
@@ -1296,10 +1300,7 @@ Created by NEXORA BEDROCK").toByteArray())
                     }
                     val dialog = android.app.AlertDialog.Builder(this)
                         .setTitle("Minecraft Java ${version.id}")
-                        .setMessage(details + "\n\nClient JAR: " + if (installed != null) "готов" else "не загружен" +
-                            "\nБиблиотеки: " + if (librariesReady) "загружены" else "не загружены" +
-                            "\nAsset index: " + if (indexReady) "готов" else "не загружен" +
-                            "\nAssets: " + if (assetsReady) "загружены" else "не загружены")
+                        .setMessage(details + "\n\n" + statusText)
                         .setNegativeButton("Закрыть", null)
                         .setNeutralButton("Копировать URL") { _, _ ->
                             if (clientUrl.startsWith("https://")) {
