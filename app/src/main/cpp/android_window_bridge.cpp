@@ -357,7 +357,8 @@ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe(
         options[i].extraInfo = nullptr;
     }
     JavaVMInitArgs args{};
-    args.version = JNI_VERSION_1_8;
+    // Android NDK exposes JNI_VERSION_1_6; it is supported by HotSpot's Invocation API.
+    args.version = JNI_VERSION_1_6;
     args.nOptions = 6;
     args.options = options;
     args.ignoreUnrecognized = JNI_FALSE;
