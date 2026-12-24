@@ -63,26 +63,26 @@ internal object JavaLaunchPlan {
         val assetsDirectory = File(versionDir, "assets")
         val nativesDirectory = File(versionDir, "natives")
         val substitutions = mapOf(
-            "${'{natives_directory}" to nativesDirectory.absolutePath,
-            "\${'$'}{launcher_name}" to "NEXORA",
-            "\${'$'}{launcher_version}" to "0.9.1",
-            "\${'$'}{classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
-            "\${'$'}{classpath_separator}" to File.pathSeparator,
-            "\${'$'}{library_directory}" to librariesRoot.absolutePath,
-            "\${'$'}{game_directory}" to workingDirectory.absolutePath,
-            "\${'$'}{assets_root}" to assetsDirectory.absolutePath,
-            "\${'$'}{assets_index_name}" to assetIndex,
-            "\${'$'}{version_name}" to versionId,
-            "\${'$'}{version_type}" to manifest.optString("type", "release"),
-            "\${'$'}{auth_player_name}" to "Player",
-            "\${'$'}{auth_uuid}" to "00000000-0000-0000-0000-000000000000",
-            "\${'$'}{auth_access_token}" to "0",
-            "\${'$'}{user_type}" to "legacy",
-            "\${'$'}{user_properties}" to "{}",
-            "\${'$'}{clientid}" to "",
-            "\${'$'}{auth_xuid}" to "",
-            "\${'$'}{resolution_width}" to "1280",
-            "\${'$'}{resolution_height}" to "720"
+            "\${natives_directory}" to nativesDirectory.absolutePath,
+            "\${launcher_name}" to "NEXORA",
+            "\${launcher_version}" to "0.9.1",
+            "\${classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
+            "\${classpath_separator}" to File.pathSeparator,
+            "\${library_directory}" to librariesRoot.absolutePath,
+            "\${game_directory}" to workingDirectory.absolutePath,
+            "\${assets_root}" to assetsDirectory.absolutePath,
+            "\${assets_index_name}" to assetIndex,
+            "\${version_name}" to versionId,
+            "\${version_type}" to manifest.optString("type", "release"),
+            "\${auth_player_name}" to "Player",
+            "\${auth_uuid}" to "00000000-0000-0000-0000-000000000000",
+            "\${auth_access_token}" to "0",
+            "\${user_type}" to "legacy",
+            "\${user_properties}" to "{}",
+            "\${clientid}" to "",
+            "\${auth_xuid}" to "",
+            "\${resolution_width}" to "1280",
+            "\${resolution_height}" to "720"
         )
 
         val arguments = manifest.optJSONObject("arguments")
