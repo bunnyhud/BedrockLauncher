@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private val game = "com.mojang.minecraftpe"
     private lateinit var body: LinearLayout
     private var tab = "ОБЗОР"
+    private var activeEdition = "BEDROCK"
     private var busy = false
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
@@ -96,13 +97,31 @@ class MainActivity : Activity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         hideSystemUi()
         tab = state?.getString("tab") ?: "ОБЗОР"
+        activeEdition = state?.getString("edition")
+            ?: getSharedPreferences("nexora_launcher", MODE_PRIVATE).getString("edition", "BEDROCK")
+            ?: "BEDROCK"
+        if (tab == "JAVA") activeEdition = "JAVA"
         val musicPrefs = getSharedPreferences("nexora_music", MODE_PRIVATE)
         musicUri = musicPrefs.getString("uri", null)?.let { Uri.parse(it) }
         musicTitle = musicPrefs.getString("title", "Песня не выбрана") ?: "Песня не выбрана"
         render()
     }
     override fun onSaveInstanceState(out: Bundle) {
-        out.putString("tab", tab); super.onSaveInstanceState(out)
+        out.putString("tab", tab)
+        out.putString("edition", activeEdition)
+        super.onSaveInstanceState(out)
+    }
+
+    private fun selectEdition(edition: String) {
+        activeEdition = edition
+        getSharedPreferences("nexora_launcher", MODE_PRIVATE).edit().putString("edition", edition).apply()
+        tab = if (edition == "JAVA") "JAVA" else "ОБЗОР"
+        render()
+    }
+
+    private fun javaRuntimeStatus(): String {
+        val count = JavaRuntimeManager.listRuntimes(this).size
+        return if (count == 0) "JRE НЕ УСТАНОВЛЕНА" else "$count RUNTIME"
     }
 
     private fun render() {
@@ -168,6 +187,10 @@ class MainActivity : Activity() {
                 ).apply { gravity = Gravity.CENTER; maxLines = 1 })
                 setPadding(dp(2), dp(4), dp(2), dp(4))
                 setOnClickListener {
+                    if (item == "JAVA") {
+                        activeEdition = "JAVA"
+                        getSharedPreferences("nexora_launcher", MODE_PRIVATE).edit().putString("edition", activeEdition).apply()
+                    }
                     if (tab != item) { tab = item; render() }
                 }
             }, LinearLayout.LayoutParams(-1, dp(49)).apply { bottomMargin = dp(3) })
@@ -181,11 +204,19 @@ class MainActivity : Activity() {
 
         val workspace = vertical()
         val top = horizontal().apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(8), dp(5))
         }
-        val gameStatus = text(if (version() == null) "●  ИГРА НЕ НАЙДЕНА" else "●  MINECRAFT ${version()}", 9f,
-            if (version() == null) Color.rgb(255, 190, 100) else green, true)
+        top.addView(action("☕  JAVA", activeEdition == "JAVA") { selectEdition("JAVA") },
+            LinearLayout.LayoutParams(dp(112), dp(32)).apply { rightMargin = dp(5) })
+        top.addView(action("▣  BEDROCK", activeEdition == "BEDROCK") { selectEdition("BEDROCK") },
+            LinearLayout.LayoutParams(dp(126), dp(32)).apply { rightMargin = dp(8) })
+        top.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val gameStatus = text(
+            if (activeEdition == "JAVA") "●  JAVA ENGINE • ${javaRuntimeStatus()}"
+            else if (version() == null) "●  BEDROCK НЕ НАЙДЕНА" else "●  BEDROCK ${version()}",
+            9f, if (activeEdition == "JAVA" || version() != null) green else Color.rgb(255, 190, 100), true
+        )
         top.addView(gameStatus)
         top.addView(android.view.View(this), LinearLayout.LayoutParams(dp(12), 1))
         top.addView(text("🧑🏻", 22f, Color.WHITE, true).apply {
