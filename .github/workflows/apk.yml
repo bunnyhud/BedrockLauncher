@@ -56,7 +56,7 @@ jobs:
             readelf -Ws "$jli" | awk '$8 == "JLI_Launch" && $5 == "GLOBAL" && $7 != "UND" { found=1 } END { exit !found }' || {
               echo "::error::$name libjli.so does not export JLI_Launch"; exit 1;
             }
-            readelf -Ws "$jvm" | awk '$8 == "JNI_CreateJavaVM" && $5 == "GLOBAL" && $7 != "UND" { found=1 } END { exit !found }' || {
+            readelf -Ws "$jvm" | awk 'index($8, "JNI_CreateJavaVM") == 1 && $5 == "GLOBAL" && $7 != "UND" { found=1 } END { exit !found }' || {
               echo "::error::$name libjvm.so does not export JNI_CreateJavaVM"; exit 1;
             }
             echo "$name: ARM64 JLI/JVM libraries and JLI_Launch/JNI_CreateJavaVM exports verified"
