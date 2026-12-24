@@ -1018,7 +1018,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
         val selected = prefs.getString("channel", "stable") ?: "stable"
         body.addView(text("КАНАЛ ВЕРСИЙ", 14f, Color.WHITE, true))
-        body.addView(text("Google Play управляет подписанными пакетами и лицензией Minecraft. Stable — обычный релиз; Beta — тестовая сборка, которая заменяет обычный клиент.", 11f, muted))
+        body.addView(text("Google Play управляет подписанными пакетами и лицензией Minecraft. Stable — обычный релиз; Beta — тестовая сборка, которая заменяет обычный клиент. Выбор канала здесь не меняет игру сам по себе: переход подтверждается в Google Play.", 11f, muted))
         if (selected == "beta") {
             val warning = vertical().apply {
                 background = shape(Color.rgb(54, 39, 20), Color.rgb(235, 169, 70), 11)
