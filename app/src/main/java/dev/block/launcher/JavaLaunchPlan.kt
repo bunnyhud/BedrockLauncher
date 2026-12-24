@@ -12,6 +12,7 @@ import java.io.File
 internal object JavaLaunchPlan {
     data class Plan(
         val versionId: String,
+        val javaExecutable: File,
         val mainClass: String,
         val classpath: List<File>,
         val jvmArguments: List<String>,
@@ -109,7 +110,7 @@ internal object JavaLaunchPlan {
 
         val mainClass = manifest.optString("mainClass")
         require(mainClass.matches(Regex("[A-Za-z0-9_.$]+"))) { "Invalid or missing main class" }
-        return Plan(versionId, mainClass, classpath, jvm, game, assetIndex,
+        return Plan(versionId, javaExecutable, mainClass, classpath, jvm, game, assetIndex,
             assetsDirectory, nativesDirectory, workingDirectory)
     }
 
