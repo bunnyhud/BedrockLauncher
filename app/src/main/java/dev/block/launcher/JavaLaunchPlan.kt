@@ -13,6 +13,7 @@ internal object JavaLaunchPlan {
     data class Plan(
         val versionId: String,
         val javaExecutable: File,
+        val jliLibrary: File,
         val mainClass: String,
         val classpath: List<File>,
         val jvmArguments: List<String>,
@@ -46,6 +47,20 @@ internal object JavaLaunchPlan {
         val javaExecutable = File(runtimeRoot, javaRelative).canonicalFile
         require(javaExecutable.path.startsWith(runtimeRoot.path + File.separator) && javaExecutable.isFile) {
             "Selected Java Runtime is incomplete: configured Java executable is missing"
+        }
+        val jliRelative = if (runtimeProperties.isFile) {
+            runtimeProperties.readLines().firstOrNull { it.startsWith("libjli=") }
+                ?.substringAfter("=")?.trim().orEmpty()
+        } else ""
+        val jliLibrary = if (jliRelative.isNotBlank()) {
+            File(runtimeRoot, jliRelative).canonicalFile
+        } else {
+            runtimeRoot.walkTopDown().firstOrNull { it.isFile && it.name == "libjli.so" }?.canonicalFile
+                ?: error("Selected Java Runtime is missing libjli.so required by the Android JVM host")
+        }
+        require(jliLibrary.path.startsWith(runtimeRoot.path + File.separator) &&
+            jliLibrary.isFile && jliLibrary.name == "libjli.so") {
+            "Selected Java Runtime has an invalid or missing libjli.so"
         }
 
         val librariesRoot = File(versionDir, "libraries").canonicalFile
@@ -125,7 +140,7 @@ internal object JavaLaunchPlan {
 
         val mainClass = manifest.optString("mainClass")
         require(mainClass.matches(Regex("[A-Za-z0-9_.$]+"))) { "Invalid or missing main class" }
-        return Plan(versionId, javaExecutable, mainClass, classpath, jvm, game, assetIndex,
+        return Plan(versionId, javaExecutable, jliLibrary, mainClass, classpath, jvm, game, assetIndex,
             assetsDirectory, nativesDirectory, workingDirectory)
     }
 
