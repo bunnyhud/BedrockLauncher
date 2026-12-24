@@ -132,7 +132,9 @@ object JavaGameFiles {
             val osMatches = os == null || os.optString("name", "linux") == "linux"
             val arch = os?.optString("arch")
             val archMatches = arch.isNullOrBlank() || archMatchesCurrentDevice(arch)
-            if (osMatches && archMatches) allowed = rule.optString("action") == "allow"
+            val features = rule.optJSONObject("features")
+            val featureMatches = features == null || features.length() == 0
+            if (osMatches && archMatches && featureMatches) allowed = rule.optString("action") == "allow"
         }
         return allowed
     }
