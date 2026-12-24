@@ -2112,16 +2112,17 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     "JLI/JVM: диагностика не выполнена: ${e.message ?: "ошибка"}"
                 }
+                val javaBinDirectory = javaBin.parentFile?.absolutePath ?: runtime.canonicalPath
                 val libraryDirs = runtime.walkTopDown()
                     .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
-                    .take(40).map { it.absolutePath }.toList()
-                val loaderPath = (libraryDirs + javaBin.parentFile.absolutePath).distinct().joinToString(":")
+                    .map { it.absolutePath }.toList()
+                val loaderPath = (libraryDirs + javaBinDirectory).distinct().joinToString(":")
                 process = ProcessBuilder(javaBin.absolutePath, "-version")
                     .directory(runtime)
                     .redirectErrorStream(true)
                     .apply {
                         environment()["JAVA_HOME"] = runtime.absolutePath
-                        environment()["PATH"] = javaBin.parentFile.absolutePath + ":" + environment()["PATH"].orEmpty()
+                        environment()["PATH"] = javaBinDirectory + ":" + environment()["PATH"].orEmpty()
                         environment()["LD_LIBRARY_PATH"] = loaderPath + ":/system/lib64:/vendor/lib64:/vendor/lib64/hw"
                         environment()["HOME"] = filesDir.absolutePath
                         environment()["TMPDIR"] = cacheDir.absolutePath
@@ -2144,7 +2145,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("JAVA RUNTIME: ОШИБКА")
-                        .setMessage(jliProbe + "\\n\\nНе удалось выполнить java -version: ${e.message ?: "ошибка"}")
+                        .setMessage(jliProbe + "\n\nНе удалось выполнить java -version: ${e.message ?: "ошибка"}")
                         .setPositiveButton("ЗАКРЫТЬ", null).show()
                 }
             }
