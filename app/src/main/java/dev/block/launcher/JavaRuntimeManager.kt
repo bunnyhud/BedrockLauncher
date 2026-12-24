@@ -14,6 +14,7 @@ import java.util.Locale
 object JavaRuntimeManager {
     data class RuntimeInfo(val directory: File, val version: String, val architecture: String)
     private const val MAX_UNPACKED_BYTES = 1024L * 1024L * 1024L
+    private const val MAX_ARCHIVE_ENTRIES = 100_000
 
     fun list(context: Context): List<RuntimeInfo> {
         val root = File(context.filesDir, "java_runtimes").apply { mkdirs() }
@@ -36,8 +37,11 @@ object JavaRuntimeManager {
                 XZCompressorInputStream(raw).use { xz ->
                     TarArchiveInputStream(xz).use { tar ->
                         var unpacked = 0L
+                        var entryCount = 0
                         while (true) {
                             val entry = tar.nextTarEntry ?: break
+                            entryCount++
+                            require(entryCount <= MAX_ARCHIVE_ENTRIES) { "В архиве слишком много файлов" }
                             var relative = entry.name.replace('\\', '/')
                             while (relative.startsWith("./")) relative = relative.removePrefix("./")
                             if (relative.isBlank() || relative == ".") {
@@ -52,7 +56,10 @@ object JavaRuntimeManager {
                                 "Путь архива выходит за пределы папки runtime"
                             }
                             when {
-                                entry.isDirectory -> require(out.mkdirs() || out.isDirectory) { "Не удалось создать папку" }
+                                entry.isDirectory -> {
+                                    require(out.mkdirs() || out.isDirectory) { "Не удалось создать папку" }
+                                    if (entry.mode and 73 != 0) out.setExecutable(true, false)
+                                }
                                 entry.isSymbolicLink -> {
                                     val link = Paths.get(entry.linkName)
                                     require(!link.isAbsolute) {
@@ -75,6 +82,7 @@ object JavaRuntimeManager {
                                             output.write(buffer, 0, count)
                                         }
                                     }
+                                    if (entry.mode and 73 != 0) out.setExecutable(true, false)
                                 }
                                 else -> error("Неподдерживаемый тип записи в JRE архиве")
                             }
@@ -89,13 +97,18 @@ object JavaRuntimeManager {
             }
             File(runtimeRoot, "bin/java").setExecutable(true, false)
             val destination = File(parent, "jre-${version.replace(Regex("[^A-Za-z0-9._-]"), "_")}-${arch.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
-            if (destination.exists()) destination.deleteRecursively()
-            if (runtimeRoot == staging) {
-                check(staging.renameTo(destination)) { "Не удалось установить runtime" }
-            } else {
-                check(runtimeRoot.renameTo(destination)) { "Не удалось переместить runtime" }
-                staging.deleteRecursively()
+            val backup = File(parent, ".backup-${System.currentTimeMillis()}")
+            val hadPrevious = destination.exists()
+            if (hadPrevious) {
+                check(destination.renameTo(backup)) { "Не удалось сохранить предыдущий runtime" }
             }
+            val installed = runtimeRoot.renameTo(destination)
+            if (!installed) {
+                if (hadPrevious) backup.renameTo(destination)
+                error("Не удалось установить runtime")
+            }
+            if (runtimeRoot != staging) staging.deleteRecursively()
+            if (hadPrevious) backup.deleteRecursively()
             return RuntimeInfo(destination, version, arch)
         } catch (error: Exception) {
             staging.deleteRecursively()
