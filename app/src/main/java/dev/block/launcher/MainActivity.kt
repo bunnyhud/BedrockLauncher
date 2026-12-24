@@ -982,9 +982,14 @@ class MainActivity : Activity() {
             val buildCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             val apkFile = File(packageInfo.applicationInfo.sourceDir)
             val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+            val launchable = packageManager.getLaunchIntentForPackage(game) != null
             panel.addView(text("BUILD $buildCode  •  APK ${formatSize(apkFile.length())}", 10f, muted, true))
             panel.addView(text("УСТАНОВЛЕНА: ${dateFormat.format(java.util.Date(packageInfo.firstInstallTime))}", 10f, pale))
             panel.addView(text("ОБНОВЛЕНА: ${dateFormat.format(java.util.Date(packageInfo.lastUpdateTime))}", 10f, pale))
+            panel.addView(text(
+                if (launchable) "СОСТОЯНИЕ: ГОТОВА К ЗАПУСКУ ИЗ NEXORA" else "СОСТОЯНИЕ: НЕ НАЙДЕНА ТОЧКА ЗАПУСКА",
+                10f, if (launchable) green else Color.rgb(255, 190, 100), true
+            ))
         }
         card(panel)
 
