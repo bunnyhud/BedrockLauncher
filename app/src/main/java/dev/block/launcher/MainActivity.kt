@@ -1051,75 +1051,38 @@ class MainActivity : Activity() {
     private fun installOfficialJavaClient(versionId: String, metadataUrl: String) {
         if (busy) { toast("Дождись завершения текущей загрузки"); return }
         busy = true
-        toast("Получаем метаданные Minecraft $versionId…")
+        toast("Подготавливаем полную установку Minecraft Java $versionId…")
         Thread {
-            var partial: File? = null
             try {
+                require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Некорректный ID версии" }
                 require(metadataUrl.startsWith("https://piston-meta.mojang.com/") ||
                     metadataUrl.startsWith("https://launchermeta.mojang.com/")) { "Неизвестный источник метаданных" }
-                val metadataConnection = (URL(metadataUrl).openConnection() as HttpURLConnection).apply {
+                val connection = (URL(metadataUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
+                    instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
                 }
-                val metadataText = metadataConnection.inputStream.bufferedReader().use { it.readText() }
-                metadataConnection.disconnect()
-                val metadata = JSONObject(metadataText)
-                val downloads = metadata.optJSONObject("downloads") ?: error("В метаданных нет раздела downloads")
-                val client = downloads.optJSONObject("client") ?: error("Клиентский JAR не опубликован для этой версии")
-                val clientUrl = client.getString("url")
-                require(clientUrl.startsWith("https://piston-data.mojang.com/") ||
-                    clientUrl.startsWith("https://launcher.mojang.com/")) { "Неизвестный источник игрового файла" }
-                val expectedSha1 = client.optString("sha1")
-                val expectedSize = client.optLong("size", -1L)
-                val folder = File(filesDir, "java_versions/$versionId").apply { mkdirs() }
-                val metadataFile = File(folder, "version.json")
-                metadataFile.writeText(metadataText)
-                val jarFile = File(folder, "client.jar")
-                val tempFile = File(folder, "client.jar.part")
-                partial = tempFile
-                val gameConnection = (URL(clientUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15000
-                    readTimeout = 60000
-                    setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
-                }
-                gameConnection.inputStream.use { input ->
-                    tempFile.outputStream().use { output ->
-                        val buffer = ByteArray(65536)
-                        var total = 0L
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 300L * 1024 * 1024) { "Файл версии превышает лимит 300 МБ" }
-                            output.write(buffer, 0, count)
-                        }
-                        if (expectedSize >= 0) require(total == expectedSize) { "Размер JAR не совпадает с манифестом Mojang" }
-                    }
-                }
-                gameConnection.disconnect()
-                if (expectedSha1.isNotBlank()) {
-                    val digest = java.security.MessageDigest.getInstance("SHA-1")
-                    tempFile.inputStream().use { input ->
-                        val buffer = ByteArray(65536)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            digest.update(buffer, 0, count)
-                        }
-                    }
-                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                    require(actual.equals(expectedSha1, ignoreCase = true)) { "Проверка SHA-1 не пройдена" }
-                }
-                if (jarFile.exists()) jarFile.delete()
-                require(tempFile.renameTo(jarFile)) { "Не удалось сохранить клиентский JAR" }
-                partial = null
+                val metadataText = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+
+                val root = File(filesDir, "java_versions").apply { mkdirs() }
+                val result = JavaVersionInstaller.install(versionId, metadataText, root)
                 runOnUiThread {
                     busy = false
-                    toast("Minecraft Java $versionId: клиентский файл загружен и проверен.")
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Java $versionId подготовлена")
+                        .setMessage(
+                            "Клиент: ${formatSize(result.clientBytes)}\n" +
+                            "Библиотеки: ${result.libraryCount}\n" +
+                            "Ресурсы: ${result.assetCount}\n" +
+                            "Всего загружено: ${formatSize(result.totalBytes)}\n\n" +
+                            "Файлы проверены по SHA-1. Нативный Android-графический движок и Java Runtime ещё нужно подключить перед запуском."
+                        )
+                        .setPositiveButton("ОК", null).show()
+                    toast("Minecraft Java $versionId: компоненты загружены")
                 }
             } catch (e: Exception) {
-                partial?.delete()
                 runOnUiThread {
                     busy = false
                     toast("Ошибка установки $versionId: ${e.message ?: "ошибка"}")
