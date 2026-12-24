@@ -7,11 +7,12 @@ import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Exercises Android Surface creation, buffer posting, resize and touch input.
@@ -21,6 +22,10 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
     private lateinit var gameSurface: SurfaceView
     private var nativeBridge: AndroidNativeWindowBridge? = null
+    private val eglExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Nexora-EGL-SmokeTest").apply { isDaemon = true }
+    }
+    @Volatile private var eglTestGeneration = 0
     @Volatile private var nativeWindowState = "not initialized"
     @Volatile private var eglState = "not tested"
     @Volatile private var surfaceReady = false
@@ -110,6 +115,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
+        eglTestGeneration++
         width = 0
         height = 0
         nativeBridge?.nativeRelease()
@@ -121,7 +127,9 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     override fun onDestroy() {
         try { nativeBridge?.nativeRelease() } catch (_: Throwable) { }
         nativeWindowState = "released on activity destroy"
+        eglTestGeneration++
         eglState = "activity destroyed"
+        eglExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -134,12 +142,37 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         } catch (error: Throwable) {
             "JNI error: ${error.javaClass.simpleName}: ${error.message}"
         }
-        eglState = try {
-            bridge.nativeEglSmokeTest(holder.surface)
+        // EGL initialization can block on some device drivers. Keep it off the UI
+        // thread and retain a Surface wrapper until the native smoke test finishes.
+        val testGeneration = ++eglTestGeneration
+        val testSurface = try {
+            Surface(holder.surface)
         } catch (error: Throwable) {
-            "EGL JNI error: ${error.javaClass.simpleName}: ${error.message}"
+            eglState = "EGL Surface copy failed: ${error.message}"
+            updateStatus("Native window acquired; EGL test could not start")
+            return
         }
-        updateStatus("Native window / EGL test completed")
+        eglState = "queued on graphics worker"
+        updateStatus("Native window acquired; EGL test queued")
+        try {
+            eglExecutor.execute {
+                val result = try {
+                    bridge.nativeEglSmokeTest(testSurface)
+                } catch (error: Throwable) {
+                    "EGL JNI error: ${error.javaClass.simpleName}: ${error.message}"
+                } finally {
+                    testSurface.release()
+                }
+                if (testGeneration == eglTestGeneration && surfaceReady) {
+                    eglState = result
+                    updateStatus("Native window / EGL test completed")
+                }
+            }
+        } catch (error: java.util.concurrent.RejectedExecutionException) {
+            testSurface.release()
+            eglState = "EGL worker unavailable"
+            updateStatus("Native window acquired; EGL worker unavailable")
+        }
     }
 
     private fun drawTestFrame(message: String) {
