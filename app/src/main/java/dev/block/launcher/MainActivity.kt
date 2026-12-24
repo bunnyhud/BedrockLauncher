@@ -137,6 +137,7 @@ class MainActivity : Activity() {
             "МИРЫ" to "◈",
             "ИЗБРАННОЕ" to "★",
             "JAVA" to "☕",
+            "JAVA ВЕРСИИ" to "⬇",
             "ВЕРСИИ" to "◷",
             "СБОРКИ" to "▣",
             "ПРОФИЛИ" to "▤",
@@ -220,6 +221,7 @@ class MainActivity : Activity() {
             "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
             "JAVA" -> javaCatalog()
+            "JAVA ВЕРСИИ" -> javaVersionsPage()
             "СЕРВЕРЫ" -> servers()
             "НАСТРОЙКИ" -> settings()
             "МУЗЫКА" -> musicPage()
@@ -979,6 +981,151 @@ class MainActivity : Activity() {
         body.addView(text("Выбор версий будет доступен для контента и совместимых сборок. Саму игру Android обновляет через официальный магазин.", 11f, muted))
     }
 
+
+
+    private fun javaVersionsPage() {
+        addHeading("JAVA VERSION MANAGER", "Официальный каталог Mojang • загрузка клиентских файлов по версиям")
+        val intro = vertical()
+        intro.addView(text("УСТАНОВКА JAVA-ВЕРСИЙ", 15f, green, true))
+        intro.addView(text("Загружаем список непосредственно из официального манифеста Minecraft. На этом этапе NEXORA сохраняет метаданные версии и клиентский JAR отдельно. Для полноценного запуска ещё потребуются библиотеки, подходящая Java Runtime и графический движок.", 11f, pale))
+        card(intro)
+        val status = text("Нажми «ОБНОВИТЬ СПИСОК», чтобы получить доступные версии.", 11f, muted)
+        body.addView(status)
+        val results = vertical()
+        body.addView(results)
+        body.addView(action("↻  ОБНОВИТЬ СПИСОК ВЕРСИЙ", true) {
+            loadOfficialJavaVersions(status, results)
+        }, LinearLayout.LayoutParams(-1, dp(43)))
+        body.addView(action("ОТКРЫТЬ ПАПКУ JAVA-ФАЙЛОВ") {
+            val dir = File(filesDir, "java_versions").apply { mkdirs() }
+            toast("Java-файлы хранятся во внутренней папке приложения: ${dir.name}")
+        }, LinearLayout.LayoutParams(-1, dp(40)))
+    }
+
+    private fun loadOfficialJavaVersions(status: TextView, results: LinearLayout) {
+        status.text = "Получаем официальный список версий…"
+        results.removeAllViews()
+        Thread {
+            try {
+                val url = URL("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 25000
+                    setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
+                }
+                val manifestText = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val manifest = JSONObject(manifestText)
+                val versions = manifest.getJSONArray("versions")
+                val versionRows = ArrayList<JSONObject>()
+                for (i in 0 until versions.length()) {
+                    val item = versions.getJSONObject(i)
+                    val type = item.optString("type")
+                    if (type == "release" || type == "snapshot") versionRows.add(item)
+                    if (versionRows.size >= 45) break
+                }
+                runOnUiThread {
+                    if (tab != "JAVA ВЕРСИИ") return@runOnUiThread
+                    status.text = "Официальный каталог загружен • показаны последние ${versionRows.size} релизов и снапшотов."
+                    versionRows.forEach { item ->
+                        val id = item.optString("id")
+                        val type = item.optString("type")
+                        val row = vertical().apply {
+                            background = getDrawable(R.drawable.nexora_glass)
+                            setPadding(dp(10), dp(7), dp(10), dp(7))
+                        }
+                        row.addView(text(id, 14f, Color.WHITE, true))
+                        row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
+                        row.addView(action("СКАЧАТЬ $id", true) {
+                            installOfficialJavaClient(id, item.optString("url"))
+                        })
+                        results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "Не удалось загрузить каталог: ${e.message ?: "ошибка сети"}" }
+            }
+        }.start()
+    }
+
+    private fun installOfficialJavaClient(versionId: String, metadataUrl: String) {
+        if (busy) { toast("Дождись завершения текущей загрузки"); return }
+        busy = true
+        toast("Получаем метаданные Minecraft $versionId…")
+        Thread {
+            var partial: File? = null
+            try {
+                require(metadataUrl.startsWith("https://piston-meta.mojang.com/") ||
+                    metadataUrl.startsWith("https://launchermeta.mojang.com/")) { "Неизвестный источник метаданных" }
+                val metadataConnection = (URL(metadataUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
+                }
+                val metadataText = metadataConnection.inputStream.bufferedReader().use { it.readText() }
+                metadataConnection.disconnect()
+                val metadata = JSONObject(metadataText)
+                val downloads = metadata.optJSONObject("downloads") ?: error("В метаданных нет раздела downloads")
+                val client = downloads.optJSONObject("client") ?: error("Клиентский JAR не опубликован для этой версии")
+                val clientUrl = client.getString("url")
+                require(clientUrl.startsWith("https://piston-data.mojang.com/") ||
+                    clientUrl.startsWith("https://launcher.mojang.com/")) { "Неизвестный источник игрового файла" }
+                val expectedSha1 = client.optString("sha1")
+                val expectedSize = client.optLong("size", -1L)
+                val folder = File(filesDir, "java_versions/$versionId").apply { mkdirs() }
+                val metadataFile = File(folder, "version.json")
+                metadataFile.writeText(metadataText)
+                val jarFile = File(folder, "client.jar")
+                partial = File(folder, "client.jar.part")
+                val gameConnection = (URL(clientUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 60000
+                    setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
+                }
+                gameConnection.inputStream.use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 300L * 1024 * 1024) { "Файл версии превышает лимит 300 МБ" }
+                            output.write(buffer, 0, count)
+                        }
+                        if (expectedSize >= 0) require(total == expectedSize) { "Размер JAR не совпадает с манифестом Mojang" }
+                    }
+                }
+                gameConnection.disconnect()
+                if (expectedSha1.isNotBlank()) {
+                    val digest = java.security.MessageDigest.getInstance("SHA-1")
+                    partial.inputStream().use { input ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    require(actual.equals(expectedSha1, ignoreCase = true)) { "Проверка SHA-1 не пройдена" }
+                }
+                if (jarFile.exists()) jarFile.delete()
+                require(partial.renameTo(jarFile)) { "Не удалось сохранить клиентский JAR" }
+                partial = null
+                runOnUiThread {
+                    busy = false
+                    toast("Minecraft Java $versionId: клиентский файл загружен и проверен.")
+                }
+            } catch (e: Exception) {
+                partial?.delete()
+                runOnUiThread {
+                    busy = false
+                    toast("Ошибка установки $versionId: ${e.message ?: "ошибка"}")
+                }
+            }
+        }.start()
+    }
 
     private var javaProjectType = "mod"
     private var javaLoader = ""
