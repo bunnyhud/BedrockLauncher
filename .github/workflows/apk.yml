@@ -73,6 +73,18 @@ jobs:
             }
             echo "$name: ARM64 JLI/JVM libraries and JLI_Launch/JNI_CreateJavaVM exports verified"
           done
+      - name: Inspect Android runtime linker search metadata
+        run: |
+          set -euo pipefail
+          for archive in app/src/main/assets/runtimes/jre*-android-arm64.tar.xz; do
+            name="$(basename "$archive" .tar.xz)"
+            root="/tmp/nexora-runtime-$name"
+            for library in "$(find "$root" -type f -name libjli.so -print -quit)" "$(find "$root" -type f -name libjvm.so -print -quit)"; do
+              test -n "$library"
+              echo "$name: $library"
+              readelf -d "$library" | grep -E 'SONAME|RPATH|RUNPATH' || echo "No embedded RPATH/RUNPATH; Android linker namespace resolution must be validated on-device."
+            done
+          done
       - name: Verify recursive Android runtime dependency closure for JLI and JVM
         run: |
           set -euo pipefail
