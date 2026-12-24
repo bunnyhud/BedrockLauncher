@@ -30,11 +30,30 @@ internal object JavaLaunchPlan {
         val versionId = manifest.optString("id")
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid version id" }
 
-        val librariesRoot = File(versionDir, "libraries")
+        require(runtimeDirectory.isDirectory && File(runtimeDirectory, "bin/java").isFile) {
+            "Selected Java Runtime is incomplete: bin/java is missing"
+        }
+
+        val librariesRoot = File(versionDir, "libraries").canonicalFile
         val classpath = mutableListOf<File>()
-        librariesRoot.walkTopDown().filter { it.isFile && it.extension.equals("jar", true) }
-            .forEach { classpath.add(it) }
-        val client = File(versionDir, "client.jar")
+        val libraries = manifest.optJSONArray("libraries")
+        if (libraries != null) {
+            for (i in 0 until libraries.length()) {
+                val library = libraries.optJSONObject(i) ?: continue
+                if (!isAllowed(library.optJSONArray("rules"))) continue
+                val relative = library.optJSONObject("downloads")
+                    ?.optJSONObject("artifact")?.optString("path") ?: continue
+                val normalized = relative.replace('\\', '/')
+                if (normalized.isBlank() || normalized.startsWith("/") ||
+                    normalized.split('/').any { it.isBlank() || it == "." || it == ".." }) continue
+                val artifact = File(librariesRoot, normalized).canonicalFile
+                require(artifact.path.startsWith(librariesRoot.path + File.separator)) {
+                    "Unsafe library path in version manifest"
+                }
+                if (artifact.isFile && artifact.extension.equals("jar", true)) classpath.add(artifact)
+            }
+        }
+        val client = File(versionDir, "client.jar").canonicalFile
         require(client.isFile && client.length() > 0) { "Client JAR is missing" }
         classpath.add(client)
         require(classpath.size <= 5000) { "Too many classpath entries" }
@@ -44,31 +63,31 @@ internal object JavaLaunchPlan {
         val assetsDirectory = File(versionDir, "assets")
         val nativesDirectory = File(versionDir, "natives")
         val substitutions = mapOf(
-            "${'$'}{natives_directory}" to nativesDirectory.absolutePath,
-            "${'$'}{launcher_name}" to "NEXORA",
-            "${'$'}{launcher_version}" to "0.9.1",
-            "${'$'}{classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
-            "${'$'}{classpath_separator}" to File.pathSeparator,
-            "${'$'}{library_directory}" to librariesRoot.absolutePath,
-            "${'$'}{game_directory}" to workingDirectory.absolutePath,
-            "${'$'}{assets_root}" to assetsDirectory.absolutePath,
-            "${'$'}{assets_index_name}" to assetIndex,
-            "${'$'}{version_name}" to versionId,
-            "${'$'}{version_type}" to manifest.optString("type", "release"),
-            "${'$'}{auth_player_name}" to "Player",
-            "${'$'}{auth_uuid}" to "00000000-0000-0000-0000-000000000000",
-            "${'$'}{auth_access_token}" to "0",
-            "${'$'}{user_type}" to "legacy",
-            "${'$'}{user_properties}" to "{}",
-            "${'$'}{clientid}" to "",
-            "${'$'}{auth_xuid}" to "",
-            "${'$'}{resolution_width}" to "1280",
-            "${'$'}{resolution_height}" to "720"
+            "\${'$'}{natives_directory}" to nativesDirectory.absolutePath,
+            "\${'$'}{launcher_name}" to "NEXORA",
+            "\${'$'}{launcher_version}" to "0.9.1",
+            "\${'$'}{classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
+            "\${'$'}{classpath_separator}" to File.pathSeparator,
+            "\${'$'}{library_directory}" to librariesRoot.absolutePath,
+            "\${'$'}{game_directory}" to workingDirectory.absolutePath,
+            "\${'$'}{assets_root}" to assetsDirectory.absolutePath,
+            "\${'$'}{assets_index_name}" to assetIndex,
+            "\${'$'}{version_name}" to versionId,
+            "\${'$'}{version_type}" to manifest.optString("type", "release"),
+            "\${'$'}{auth_player_name}" to "Player",
+            "\${'$'}{auth_uuid}" to "00000000-0000-0000-0000-000000000000",
+            "\${'$'}{auth_access_token}" to "0",
+            "\${'$'}{user_type}" to "legacy",
+            "\${'$'}{user_properties}" to "{}",
+            "\${'$'}{clientid}" to "",
+            "\${'$'}{auth_xuid}" to "",
+            "\${'$'}{resolution_width}" to "1280",
+            "\${'$'}{resolution_height}" to "720"
         )
 
         val arguments = manifest.optJSONObject("arguments")
         val jvm = arguments?.optJSONArray("jvm")?.let { resolveArguments(it, substitutions) }
-            ?: listOf("-Djava.library.path=${'$'}{natives_directory}", "-cp", "${'$'}{classpath}")
+            ?: listOf("-Djava.library.path=\${'$'}{natives_directory}", "-cp", "\${'$'}{classpath}")
                 .map { substitute(it, substitutions) }
         val game = arguments?.optJSONArray("game")?.let { resolveArguments(it, substitutions) }
             ?: listOf("--username", "Player", "--version", versionId, "--gameDir",
@@ -81,6 +100,41 @@ internal object JavaLaunchPlan {
         return Plan(versionId, mainClass, classpath, jvm, game, assetIndex,
             assetsDirectory, nativesDirectory, workingDirectory)
     }
+
+    /** Evaluate ordered Mojang rules for Android's Linux host environment. */
+    internal fun isAllowed(rules: JSONArray?, features: Map<String, Boolean> = emptyMap()): Boolean {
+        if (rules == null) return true
+        var allowed = false
+        for (i in 0 until rules.length()) {
+            val rule = rules.optJSONObject(i) ?: continue
+            val os = rule.optJSONObject("os")
+            if (os != null) {
+                if (os.optString("name") != "linux") continue
+                val arch = os.optString("arch")
+                if (arch.isNotBlank() && !safeRegexMatches(arch, System.getProperty("os.arch", ""))) continue
+                val version = os.optString("version")
+                if (version.isNotBlank() && !safeRegexMatches(version, System.getProperty("os.version", ""))) continue
+            }
+            val requiredFeatures = rule.optJSONObject("features")
+            if (requiredFeatures != null) {
+                val iterator = requiredFeatures.keys()
+                var matches = true
+                while (iterator.hasNext()) {
+                    val key = iterator.next()
+                    if ((features[key] ?: false) != requiredFeatures.optBoolean(key, false)) {
+                        matches = false
+                        break
+                    }
+                }
+                if (!matches) continue
+            }
+            allowed = rule.optString("action") == "allow"
+        }
+        return allowed
+    }
+
+    private fun safeRegexMatches(pattern: String, value: String): Boolean =
+        try { Regex(pattern).containsMatchIn(value) } catch (_: Exception) { false }
 
     private fun resolveArguments(array: JSONArray, values: Map<String, String>): List<String> {
         val output = mutableListOf<String>()

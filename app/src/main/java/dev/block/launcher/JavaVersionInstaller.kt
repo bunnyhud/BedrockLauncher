@@ -42,7 +42,7 @@ internal object JavaVersionInstaller {
         if (libraries != null) {
             for (i in 0 until libraries.length()) {
                 val library = libraries.optJSONObject(i) ?: continue
-                if (!shouldInstallUniversalArtifact(library)) continue
+                if (!JavaLaunchPlan.isAllowed(library.optJSONArray("rules"))) continue
                 val artifact = library.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
                 val relative = safePath(artifact.optString("path")) ?: continue
                 val target = File(librariesDir, relative).canonicalFile
@@ -91,22 +91,6 @@ internal object JavaVersionInstaller {
             "version=$versionId\nclientSha1=${client.optString("sha1")}\ncompletedAt=${System.currentTimeMillis()}\n"
         )
         return Result(clientBytes, libraryCount, assetCount, totalBytes)
-    }
-
-    /**
-     * Android cannot use Mojang's desktop OS classifiers. Keep libraries with no
-     * platform rules, and apply only rules that are genuinely platform-neutral.
-     * OS/architecture/feature-specific entries are left for a future Android runtime resolver.
-     */
-    private fun shouldInstallUniversalArtifact(library: JSONObject): Boolean {
-        val rules = library.optJSONArray("rules") ?: return true
-        var allowed = false
-        for (i in 0 until rules.length()) {
-            val rule = rules.optJSONObject(i) ?: continue
-            if (rule.has("os") || rule.has("features")) continue
-            allowed = rule.optString("action") == "allow"
-        }
-        return allowed
     }
 
     private fun fetchVerified(item: JSONObject, target: File, maxBytes: Long): Long {
