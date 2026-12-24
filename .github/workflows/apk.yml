@@ -73,6 +73,29 @@ jobs:
             }
             echo "$name: ARM64 JLI/JVM libraries and JLI_Launch/JNI_CreateJavaVM exports verified"
           done
+      - name: Verify Android runtime dependency closure for JLI and JVM
+        run: |
+          set -euo pipefail
+          for archive in app/src/main/assets/runtimes/jre*-android-arm64.tar.xz; do
+            name="$(basename "$archive" .tar.xz)"
+            root="/tmp/nexora-runtime-$name"
+            for library in "$(find "$root" -type f -name libjli.so -print -quit)" "$(find "$root" -type f -name libjvm.so -print -quit)"; do
+              test -n "$library"
+              while IFS= read -r dependency; do
+                test -n "$dependency" || continue
+                case "$dependency" in
+                  libc.so|libdl.so|libm.so|liblog.so|libandroid.so|libEGL.so|libGLESv2.so|libGLESv3.so|libz.so|libstdc++.so|libpthread.so|libutil.so|libjnigraphics.so|libnativewindow.so|libvulkan.so|libaaudio.so|libOpenSLES.so)
+                    continue
+                    ;;
+                esac
+                if ! find "$root" -type f -name "$dependency" -print -quit | grep -q .; then
+                  echo "::error::$name is missing runtime dependency $dependency required by $library"
+                  exit 1
+                fi
+              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \\[(.*)\\].*/\\1/p')
+            done
+            echo "$name: JLI/JVM direct dependencies are either bundled or Android system libraries."
+          done
       - name: Strip MobileGlues native debug information
         run: |
           set -euo pipefail
