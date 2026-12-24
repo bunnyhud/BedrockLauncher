@@ -1234,7 +1234,57 @@ class MainActivity : Activity() {
             row.addView(action(if (installed) "ПЕРЕУСТАНОВИТЬ $id" else "УСТАНОВИТЬ $id", true) {
                 installOfficialJavaClient(id, item.optString("url"))
             })
+            if (installed) {
+                row.addView(action("ПРОВЕРИТЬ ПЛАН ЗАПУСКА", false) {
+                    inspectJavaLaunchPlan(id)
+                })
+            }
             results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+        }
+    }
+
+    private fun inspectJavaLaunchPlan(versionId: String) {
+        try {
+            val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+            val runtimeName = prefs.getString("selected_runtime", "").orEmpty()
+            require(runtimeName.isNotBlank()) { "Сначала выбери Android Java Runtime в менеджере Runtime" }
+            require(runtimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Некорректное имя Runtime" }
+            val runtimeDir = File(filesDir, "java_runtimes/$runtimeName").canonicalFile
+            val runtimeRoot = File(filesDir, "java_runtimes").canonicalFile
+            require(runtimeDir.path.startsWith(runtimeRoot.path + File.separator) && runtimeDir.isDirectory) {
+                "Выбранный Runtime не найден"
+            }
+            val javaExecutable = File(runtimeDir, "bin/java")
+            require(javaExecutable.isFile) { "В Runtime отсутствует bin/java" }
+            val versionDir = File(filesDir, "java_versions/$versionId").canonicalFile
+            val versionsRoot = File(filesDir, "java_versions").canonicalFile
+            require(versionDir.path.startsWith(versionsRoot.path + File.separator)) { "Некорректная папка версии" }
+            val plan = JavaLaunchPlan.create(
+                versionDir,
+                File(filesDir, "java_games/$versionId").apply { mkdirs() },
+                runtimeDir
+            )
+            val message = buildString {
+                appendLine("Версия: ${plan.versionId}")
+                appendLine("Главный класс: ${plan.mainClass}")
+                appendLine("JAR в classpath: ${plan.classpath.size}")
+                appendLine("JVM-аргументов: ${plan.jvmArguments.size}")
+                appendLine("Игровых аргументов: ${plan.gameArguments.size}")
+                appendLine("Runtime: ${runtimeDir.name}")
+                appendLine()
+                append("План сформирован. Это ещё не запуск игры: Android-графический backend, нативные библиотеки и авторизация пока не подключены.")
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("План запуска • $versionId")
+                .setMessage(message)
+                .setPositiveButton("ОК", null)
+                .show()
+        } catch (e: Exception) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Не удалось подготовить запуск")
+                .setMessage(e.message ?: "Неизвестная ошибка")
+                .setPositiveButton("ОК", null)
+                .show()
         }
     }
 
