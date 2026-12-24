@@ -148,15 +148,10 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         if (eglTestedSurfaceGeneration == generation) return
         eglTestedSurfaceGeneration = generation
         // EGL initialization can block on some device drivers. Keep it off the UI
-        // thread and retain a Surface wrapper until the native smoke test finishes.
+        // thread. Retain the holder's Surface object; JNI acquires its own
+        // ANativeWindow reference when the worker actually starts.
         val testGeneration = ++eglTestGeneration
-        val testSurface = try {
-            Surface(holder.surface)
-        } catch (error: Throwable) {
-            eglState = "EGL Surface copy failed: ${error.message}"
-            updateStatus("Native window acquired; EGL test could not start")
-            return
-        }
+        val testSurface = holder.surface
         eglState = "queued on graphics worker"
         updateStatus("Native window acquired; EGL test queued")
         try {
@@ -165,8 +160,6 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
                     bridge.nativeEglSmokeTest(testSurface)
                 } catch (error: Throwable) {
                     "EGL JNI error: ${error.javaClass.simpleName}: ${error.message}"
-                } finally {
-                    testSurface.release()
                 }
                 if (testGeneration == eglTestGeneration && surfaceReady) {
                     eglState = result
@@ -174,7 +167,6 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
                 }
             }
         } catch (error: java.util.concurrent.RejectedExecutionException) {
-            testSurface.release()
             eglState = "EGL worker unavailable"
             updateStatus("Native window acquired; EGL worker unavailable")
         }
