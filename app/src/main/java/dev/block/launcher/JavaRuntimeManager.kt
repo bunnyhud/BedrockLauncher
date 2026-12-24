@@ -7,7 +7,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.tukaani.xz.XZCompressorInputStream
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.Paths
 import java.util.Locale
 
 /** Imports Android OpenJDK archives. Runtime storage only; JVM game backend is still required. */
@@ -38,7 +37,7 @@ object JavaRuntimeManager {
                         var unpacked = 0L
                         while (true) {
                             val entry = tar.nextTarEntry ?: break
-                            val relative = entry.name.replace('\\\\', '/').removePrefix("./")
+                            val relative = entry.name.replace('\\', '/').removePrefix("./")
                             require(relative.isNotBlank() && !relative.startsWith("/") &&
                                 !relative.split('/').any { it == ".." }) { "В архиве обнаружен небезопасный путь" }
                             val out = File(staging, relative).canonicalFile
