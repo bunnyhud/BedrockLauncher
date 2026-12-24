@@ -408,3 +408,73 @@ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe(
     dlclose(jliHandle);
     return toJavaString(env, message);
 }
+
+
+// Invoke the Android JDK's real JLI_Launch entry point with a harmless -version
+// request. This is isolated in JvmProbeActivity's dedicated process.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe(
+    JNIEnv* env, jobject /* thiz */, jstring jliPath, jstring javaExecutable,
+    jstring javaHome, jstring libraryPath, jstring userHome, jstring tempDirectory) {
+    if (!jliPath || !javaExecutable || !javaHome || !libraryPath || !userHome || !tempDirectory) {
+        return toJavaString(env, "JLI LAUNCH: required path is missing");
+    }
+    auto readString = [&](jstring value) -> std::string {
+        const char* raw = env->GetStringUTFChars(value, nullptr);
+        if (!raw) return {};
+        std::string result(raw);
+        env->ReleaseStringUTFChars(value, raw);
+        return result;
+    };
+    const std::string jli = readString(jliPath);
+    const std::string java = readString(javaExecutable);
+    const std::string home = readString(javaHome);
+    const std::string libraries = readString(libraryPath);
+    const std::string user = readString(userHome);
+    const std::string temp = readString(tempDirectory);
+    if (jli.empty() || java.empty() || home.empty() || libraries.empty() ||
+        jli.front() != '/' || java.front() != '/' || home.front() != '/' ||
+        jli.size() < 9 || jli.compare(jli.size() - 9, 9, "libjli.so") != 0) {
+        return toJavaString(env, "JLI LAUNCH: invalid absolute runtime paths");
+    }
+
+    setenv("JAVA_HOME", home.c_str(), 1);
+    setenv("LD_LIBRARY_PATH", libraries.c_str(), 1);
+    setenv("HOME", user.c_str(), 1);
+    setenv("TMPDIR", temp.c_str(), 1);
+
+    dlerror();
+    void* handle = dlopen(jli.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!handle) {
+        const char* error = dlerror();
+        char message[1024];
+        std::snprintf(message, sizeof(message), "JLI LAUNCH: libjli load failed: %s",
+                      error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+    dlerror();
+    using JliLaunch = jint (*)(int, char**, int, const char**, int, const char**,
+        const char*, const char*, const char*, const char*, jboolean, jboolean, jboolean, jint);
+    auto launch = reinterpret_cast<JliLaunch>(dlsym(handle, "JLI_Launch"));
+    const char* symbolError = dlerror();
+    if (!launch || symbolError) {
+        char message[1024];
+        std::snprintf(message, sizeof(message), "JLI LAUNCH: JLI_Launch lookup failed: %s",
+                      symbolError ? symbolError : "null symbol");
+        dlclose(handle);
+        return toJavaString(env, message);
+    }
+
+    std::string arg0 = java;
+    std::string arg1 = "-version";
+    char* argv[] = { arg0.data(), arg1.data() };
+    const jint status = launch(2, argv, 0, nullptr, 0, nullptr,
+        "Android", "Android", "NEXORA", "java",
+        JNI_FALSE, JNI_FALSE, JNI_FALSE, 0);
+    char message[512];
+    std::snprintf(message, sizeof(message),
+                  "JLI LAUNCH: JLI_Launch(java -version) returned %d%s",
+                  status, status == 0 ? " (success)" : " (non-zero status)");
+    dlclose(handle);
+    return toJavaString(env, message);
+}
