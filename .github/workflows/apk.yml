@@ -60,9 +60,17 @@ jobs:
               echo "::error::$name libjvm.so does not export JNI_CreateJavaVM"; exit 1;
             }
             echo "$name: libjli.so dynamic dependencies and search paths:"
-            readelf -d "$jli" | grep -E '\(NEEDED\)|\(RPATH\)|\(RUNPATH\)' || true
+            jli_dependencies="$(readelf -d "$jli" | grep -E '\(NEEDED\)|\(RPATH\)|\(RUNPATH\)' || true)"
+            echo "$jli_dependencies"
+            echo "$jli_dependencies" | grep -q '(NEEDED)' || {
+              echo "::error::$name libjli.so dependency report is empty"; exit 1;
+            }
             echo "$name: libjvm.so dynamic dependencies and search paths:"
-            readelf -d "$jvm" | grep -E '\(NEEDED\)|\(RPATH\)|\(RUNPATH\)' || true
+            jvm_dependencies="$(readelf -d "$jvm" | grep -E '\(NEEDED\)|\(RPATH\)|\(RUNPATH\)' || true)"
+            echo "$jvm_dependencies"
+            echo "$jvm_dependencies" | grep -q '(NEEDED)' || {
+              echo "::error::$name libjvm.so dependency report is empty"; exit 1;
+            }
             echo "$name: ARM64 JLI/JVM libraries and JLI_Launch/JNI_CreateJavaVM exports verified"
           done
       - name: Strip MobileGlues native debug information
