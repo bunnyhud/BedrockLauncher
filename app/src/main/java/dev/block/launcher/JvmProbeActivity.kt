@@ -91,7 +91,8 @@ class JvmProbeActivity : Activity() {
             result.setTextColor(Color.rgb(255, 130, 130))
             return
         }
-        jliButton.isEnabled = true
+        // HotSpot supports only one VM per process: keep JLI disabled until the
+        // JNI_CreateJavaVM probe has completed and destroyed its temporary VM.
         jliButton.setOnClickListener {
             jliButton.isEnabled = false
             result.text = "Запускается JLI_Launch(java -version)…"
@@ -138,6 +139,7 @@ class JvmProbeActivity : Activity() {
                 result.text = output + "\n\nЭто изолированный тест создания JVM, не запуск Minecraft."
                 result.setTextColor(if (output.startsWith("JVM CREATE: SUCCESS"))
                     Color.rgb(110, 230, 160) else Color.rgb(255, 170, 110))
+                jliButton.isEnabled = true
             }
         }.start()
     }
