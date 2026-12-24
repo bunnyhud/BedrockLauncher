@@ -1034,9 +1034,15 @@ class MainActivity : Activity() {
                             background = getDrawable(R.drawable.nexora_glass)
                             setPadding(dp(10), dp(7), dp(10), dp(7))
                         }
+                        val installed = File(filesDir, "java_versions/$id/client.jar").isFile
                         row.addView(text(id, 14f, Color.WHITE, true))
                         row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
-                        row.addView(action("СКАЧАТЬ $id", true) {
+                        row.addView(text(
+                            if (installed) "✓ УСТАНОВЛЕНА • ${formatSize(File(filesDir, "java_versions/$id/client.jar").length())}"
+                            else "НЕ УСТАНОВЛЕНА",
+                            9f, if (installed) green else muted, installed
+                        ))
+                        row.addView(action(if (installed) "ПЕРЕУСТАНОВИТЬ $id" else "УСТАНОВИТЬ $id", true) {
                             installOfficialJavaClient(id, item.optString("url"))
                         })
                         results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
