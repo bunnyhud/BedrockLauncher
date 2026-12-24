@@ -1284,7 +1284,7 @@ Created by NEXORA BEDROCK").toByteArray())
                     val installed = JavaGameFiles.installedClient(this, version.id)
                     val dialog = android.app.AlertDialog.Builder(this)
                         .setTitle("Minecraft Java ${version.id}")
-                        .setMessage(details + if (installed != null) "\\n\\nClient JAR уже загружен и проверен." else "\\n\\nClient JAR ещё не загружен.")
+                        .setMessage(details + if (installed != null) "\n\nClient JAR уже загружен и проверен." else "\n\nClient JAR ещё не загружен.")
                         .setNegativeButton("Закрыть", null)
                         .setNeutralButton("Копировать URL") { _, _ ->
                             if (clientUrl.startsWith("https://")) {
