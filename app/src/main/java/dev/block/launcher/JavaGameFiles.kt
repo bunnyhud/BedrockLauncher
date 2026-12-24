@@ -71,6 +71,15 @@ object JavaGameFiles {
             setOf("piston-meta.mojang.com", "launchermeta.mojang.com"))
     }
 
+    fun isAssetIndexVerified(context: Context, versionId: String, metadata: JSONObject): Boolean {
+        if (!versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) return false
+        val index = metadata.optJSONObject("assetIndex") ?: return false
+        val indexId = index.optString("id")
+        if (!indexId.matches(Regex("[A-Za-z0-9._-]{1,100}"))) return false
+        val file = File(File(versionRoot(context, versionId), "assets/indexes"), "$indexId.json")
+        return isVerifiedExisting(file, index.optLong("size", -1L), index.optString("sha1"))
+    }
+
     fun downloadAssets(context: Context, versionId: String, metadata: JSONObject): DownloadSummary {
         validateVersionId(versionId)
         val index = metadata.optJSONObject("assetIndex") ?: error("В метаданных нет assetIndex")
