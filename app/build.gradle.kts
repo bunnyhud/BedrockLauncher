@@ -17,7 +17,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     androidResources { noCompress += "xz" }
     externalNativeBuild {
-        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
+        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1"; arguments += listOf("-DANDROID_STL=c++_shared") }
     }
 }
 
