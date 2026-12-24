@@ -100,7 +100,7 @@ class JvmProbeActivity : Activity() {
                 val libraryDirs = runtimeRoot.walkTopDown()
                     .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
                     .map { it.absolutePath }.toList()
-                val nativePath = (libraryDirs + jli.parentFile.absolutePath + jvm.parentFile.absolutePath)
+                val nativePath = (libraryDirs + applicationInfo.nativeLibraryDir + jli.parentFile.absolutePath + jvm.parentFile.absolutePath)
                     .distinct().joinToString(":")
                 val jliOutput = try {
                     nativeLaunchJliVersionProbe(
