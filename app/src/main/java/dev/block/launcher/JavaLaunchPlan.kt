@@ -89,7 +89,7 @@ internal object JavaLaunchPlan {
         if (libraries != null) {
             for (i in 0 until libraries.length()) {
                 val library = libraries.optJSONObject(i) ?: continue
-                if (!isAllowed(library.optJSONArray("rules"))) continue
+                if (!isAllowed(library.optJSONArray("rules"), features)) continue
                 val relative = library.optJSONObject("downloads")
                     ?.optJSONObject("artifact")?.optString("path") ?: continue
                 val normalized = relative.replace('\\', '/')
