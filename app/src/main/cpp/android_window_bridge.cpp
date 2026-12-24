@@ -272,3 +272,138 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJvm(
     dlclose(jliHandle);
     return toJavaString(env, message);
 }
+
+
+// Experimental embedded-HotSpot probe. It is intentionally called only from
+// JvmProbeActivity, which Android runs in a separate process from the launcher.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe(
+    JNIEnv* env, jobject /* thiz */, jstring jliPath, jstring jvmPath,
+    jstring javaHome, jstring libraryPath, jstring userHome, jstring tempDirectory) {
+    if (!jliPath || !jvmPath || !javaHome || !libraryPath || !userHome || !tempDirectory) {
+        return toJavaString(env, "JVM CREATE: required runtime path is missing");
+    }
+    auto readString = [&](jstring value) -> std::string {
+        const char* raw = env->GetStringUTFChars(value, nullptr);
+        if (!raw) return {};
+        std::string result(raw);
+        env->ReleaseStringUTFChars(value, raw);
+        return result;
+    };
+    const std::string jli = readString(jliPath);
+    const std::string jvm = readString(jvmPath);
+    const std::string home = readString(javaHome);
+    const std::string libraries = readString(libraryPath);
+    const std::string user = readString(userHome);
+    const std::string temp = readString(tempDirectory);
+    if (jli.empty() || jvm.empty() || home.empty() || libraries.empty() ||
+        jli.front() != '/' || jvm.front() != '/' || home.front() != '/' ||
+        jli.size() < 9 || jli.compare(jli.size() - 9, 9, "libjli.so") != 0 ||
+        jvm.size() < 10 || jvm.compare(jvm.size() - 10, 10, "libjvm.so") != 0) {
+        return toJavaString(env, "JVM CREATE: invalid absolute JLI/JVM/runtime paths");
+    }
+
+    setenv("JAVA_HOME", home.c_str(), 1);
+    setenv("LD_LIBRARY_PATH", libraries.c_str(), 1);
+    setenv("HOME", user.c_str(), 1);
+    setenv("TMPDIR", temp.c_str(), 1);
+
+    dlerror();
+    void* jliHandle = dlopen(jli.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!jliHandle) {
+        const char* error = dlerror();
+        char message[1024];
+        std::snprintf(message, sizeof(message), "JVM CREATE: libjli load failed: %s",
+                      error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+    dlerror();
+    void* jvmHandle = dlopen(jvm.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!jvmHandle) {
+        const char* error = dlerror();
+        char message[1024];
+        std::snprintf(message, sizeof(message), "JVM CREATE: libjvm load failed: %s",
+                      error ? error : "unknown linker error");
+        dlclose(jliHandle);
+        return toJavaString(env, message);
+    }
+    dlerror();
+    auto createVm = reinterpret_cast<jint (*)(JavaVM**, void**, void*)>(
+        dlsym(jvmHandle, "JNI_CreateJavaVM"));
+    const char* symbolError = dlerror();
+    if (!createVm || symbolError) {
+        char message[1024];
+        std::snprintf(message, sizeof(message), "JVM CREATE: JNI_CreateJavaVM lookup failed: %s",
+                      symbolError ? symbolError : "null symbol");
+        dlclose(jvmHandle);
+        dlclose(jliHandle);
+        return toJavaString(env, message);
+    }
+
+    std::string homeOption = "-Djava.home=" + home;
+    std::string libraryOption = "-Djava.library.path=" + libraries;
+    std::string userOption = "-Duser.home=" + user;
+    std::string tempOption = "-Djava.io.tmpdir=" + temp;
+    std::string headlessOption = "-Djava.awt.headless=true";
+    std::string serverOption = "-Xint";
+    JavaVMOption options[6]{};
+    const std::string* optionStrings[] = {
+        &homeOption, &libraryOption, &userOption, &tempOption, &headlessOption, &serverOption
+    };
+    for (int i = 0; i < 6; ++i) {
+        options[i].optionString = const_cast<char*>(optionStrings[i]->c_str());
+        options[i].extraInfo = nullptr;
+    }
+    JavaVMInitArgs args{};
+    args.version = JNI_VERSION_1_8;
+    args.nOptions = 6;
+    args.options = options;
+    args.ignoreUnrecognized = JNI_FALSE;
+
+    JavaVM* vm = nullptr;
+    JNIEnv* vmEnv = nullptr;
+    const jint status = createVm(&vm, reinterpret_cast<void**>(&vmEnv), &args);
+    char message[1536];
+    if (status != JNI_OK || vm == nullptr || vmEnv == nullptr) {
+        std::snprintf(message, sizeof(message),
+                      "JVM CREATE: JNI_CreateJavaVM returned %d (JNI_OK=%d). VM was not created.",
+                      status, JNI_OK);
+        dlclose(jvmHandle);
+        dlclose(jliHandle);
+        return toJavaString(env, message);
+    }
+
+    jclass systemClass = vmEnv->FindClass("java/lang/System");
+    jmethodID clockMethod = systemClass
+        ? vmEnv->GetStaticMethodID(systemClass, "currentTimeMillis", "()J") : nullptr;
+    if (clockMethod) {
+        const jlong now = vmEnv->CallStaticLongMethod(systemClass, clockMethod);
+        if (vmEnv->ExceptionCheck()) {
+            vmEnv->ExceptionDescribe();
+            vmEnv->ExceptionClear();
+            std::snprintf(message, sizeof(message),
+                          "JVM CREATE: VM initialized, but Java smoke call raised an exception.");
+        } else {
+            std::snprintf(message, sizeof(message),
+                          "JVM CREATE: SUCCESS — embedded VM initialized; java.lang.System.currentTimeMillis()=%lld",
+                          static_cast<long long>(now));
+        }
+    } else {
+        if (vmEnv->ExceptionCheck()) {
+            vmEnv->ExceptionDescribe();
+            vmEnv->ExceptionClear();
+        }
+        std::snprintf(message, sizeof(message),
+                      "JVM CREATE: VM initialized, but java.lang.System lookup failed.");
+    }
+
+    const jint destroyStatus = vm->DestroyJavaVM();
+    if (destroyStatus != JNI_OK) {
+        const size_t used = std::strlen(message);
+        std::snprintf(message + used, sizeof(message) - used,
+                      " DestroyJavaVM returned %d.", destroyStatus);
+    }
+    dlclose(jvmHandle);
+    dlclose(jliHandle);
+    return toJavaString(env, message);
+}
