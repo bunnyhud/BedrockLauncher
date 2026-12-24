@@ -35,6 +35,15 @@ internal object JavaVersionInstaller {
         val clientFile = File(versionDir, "client.jar")
         val clientBytes = fetchVerified(client, clientFile, 350L * 1024 * 1024)
 
+        // Mojang distributes the Log4j configuration separately from the client JAR.
+        // Keep it beside this version so the launch plan can resolve ${path} exactly.
+        metadata.optJSONObject("logging")?.optJSONObject("client")?.optJSONObject("file")?.let { logging ->
+            val loggingId = safeFileName(logging.optString("id"))
+            require(loggingId.isNotBlank()) { "Logging configuration ID is missing" }
+            val loggingFile = File(versionDir, "log_configs/$loggingId")
+            fetchVerified(logging, loggingFile, 8L * 1024 * 1024)
+        }
+
         val librariesDir = File(versionDir, "libraries").apply { mkdirs() }
         var libraryCount = 0
         var totalBytes = clientBytes
