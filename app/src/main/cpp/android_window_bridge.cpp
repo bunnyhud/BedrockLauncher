@@ -188,8 +188,14 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJli(
     void* launchSymbol = dlsym(handle, "JLI_Launch");
     const char* symbolError = dlerror();
     const bool found = launchSymbol != nullptr && symbolError == nullptr;
+    char message[512];
+    if (found) {
+        std::snprintf(message, sizeof(message),
+                      "JLI: libjli.so loaded; JLI_Launch export found (JVM not started)");
+    } else {
+        std::snprintf(message, sizeof(message), "JLI: JLI_Launch lookup failed: %s",
+                      symbolError ? symbolError : "symbol address is null");
+    }
     dlclose(handle);
-    return toJavaString(env, found
-        ? "JLI: libjli.so loaded; JLI_Launch export found (JVM not started)"
-        : "JLI: library loaded but JLI_Launch export is missing");
+    return toJavaString(env, message);
 }
