@@ -1010,7 +1010,16 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
         val selected = prefs.getString("channel", "stable") ?: "stable"
         body.addView(text("КАНАЛ ВЕРСИЙ", 14f, Color.WHITE, true))
-        body.addView(text("Сейчас доступны официальные каналы распространения. Google Play управляет подписанными пакетами и лицензией Minecraft; NEXORA не раздаёт чужие APK и не подменяет подпись игры.", 11f, muted))
+        body.addView(text("Google Play управляет подписанными пакетами и лицензией Minecraft. Stable — обычный релиз; Beta — тестовая сборка, которая заменяет обычный клиент.", 11f, muted))
+        if (selected == "beta") {
+            val warning = vertical().apply {
+                background = shape(Color.rgb(54, 39, 20), Color.rgb(235, 169, 70), 11)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            warning.addView(text("⚠  ПЕРЕД УСТАНОВКОЙ BETA", 12f, Color.rgb(255, 205, 120), true))
+            warning.addView(text("Сделай резервную копию миров. Бета заменяет обычный Minecraft, может содержать ошибки, а миры из новой версии могут не открыться в старой.", 10f, pale))
+            body.addView(warning, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
         val channels = horizontal().apply { gravity = Gravity.CENTER }
         channels.addView(action(if (selected == "stable") "✓ STABLE" else "STABLE", selected == "stable") {
             prefs.edit().putString("channel", "stable").apply()
