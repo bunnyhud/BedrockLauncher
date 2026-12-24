@@ -1123,7 +1123,9 @@ class MainActivity : Activity() {
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
-            val info = properties.filter { it.startsWith("architecture=") || it.startsWith("libjvm=") }.joinToString(" • ")
+            val info = properties.filter {
+                it.startsWith("architecture=") || it.startsWith("javaVersion=") || it.startsWith("libjvm=")
+            }.joinToString(" • ")
             val javaRelative = properties.firstOrNull { it.startsWith("java=") }?.substringAfter("=")
             body.addView(text("• ${runtime.name}  —  $info", 10f, pale))
             if (!javaRelative.isNullOrBlank() && javaRelative != "not-found") {
@@ -1131,6 +1133,18 @@ class MainActivity : Activity() {
                     testJavaRuntime(runtime, javaRelative)
                 }, LinearLayout.LayoutParams(-1, dp(36)))
             }
+            body.addView(action("УДАЛИТЬ RUNTIME • ${runtime.name}", false) {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Удалить Java Runtime?")
+                    .setMessage("Файлы ${runtime.name} будут удалены из NEXORA.")
+                    .setNegativeButton("ОТМЕНА", null)
+                    .setPositiveButton("УДАЛИТЬ") { _, _ ->
+                        if (runtime.deleteRecursively()) {
+                            toast("Runtime удалён")
+                            render()
+                        } else toast("Не удалось удалить Runtime")
+                    }.show()
+            }, LinearLayout.LayoutParams(-1, dp(34)))
         }
         body.addView(action("ОТКРЫТЬ ПАПКУ JAVA-ФАЙЛОВ") {
             val dir = File(filesDir, "java_versions").apply { mkdirs() }
@@ -1559,8 +1573,12 @@ class MainActivity : Activity() {
                 require(javaBin.setExecutable(true, true) || javaBin.canExecute()) {
                     "Не удалось подготовить bin/java к запуску"
                 }
+                val javaVersion = runtimeDir.walkTopDown().firstOrNull { it.isFile && it.name == "release" }
+                    ?.useLines { lines -> lines.firstOrNull { it.startsWith("JAVA_VERSION=") }?.substringAfter("=")?.trim('"') }
+                    ?: "unknown"
                 File(runtimeDir, "runtime.properties").writeText(
-                    "architecture=aarch64\nlibjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
+                    "architecture=aarch64\njavaVersion=$javaVersion\n" +
+                    "libjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
                     "java=${javaBin.relativeTo(runtimeDir).invariantSeparatorsPath}\n"
                 )
                 runOnUiThread {
