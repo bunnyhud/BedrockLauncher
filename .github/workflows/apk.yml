@@ -92,7 +92,7 @@ jobs:
                   echo "::error::$name is missing runtime dependency $dependency required by $library"
                   exit 1
                 fi
-              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \\[(.*)\\].*/\\1/p')
+              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')
             done
             echo "$name: JLI/JVM direct dependencies are either bundled or Android system libraries."
           done
