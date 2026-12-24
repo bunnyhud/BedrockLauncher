@@ -21,7 +21,11 @@ internal object JavaLaunchPlan {
         val assetsDirectory: File,
         val nativesDirectory: File,
         val workingDirectory: File
-    )
+    ) {
+        /** Ordered argv for a future Android-compatible JVM process host. */
+        fun commandLine(): List<String> =
+            listOf(javaExecutable.absolutePath) + jvmArguments + mainClass + gameArguments
+    }
 
     fun create(versionDir: File, workingDirectory: File, runtimeDirectory: File): Plan {
         require(File(versionDir, "install.complete").isFile) { "Minecraft version is not completely installed" }
@@ -78,7 +82,7 @@ internal object JavaLaunchPlan {
         val substitutions = mapOf(
             "\${natives_directory}" to nativesDirectory.absolutePath,
             "\${launcher_name}" to "NEXORA",
-            "\${launcher_version}" to "0.9.1",
+            "${launcher_version}" to "0.9.5",
             "\${classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
             "\${classpath_separator}" to File.pathSeparator,
             "\${library_directory}" to librariesRoot.absolutePath,
