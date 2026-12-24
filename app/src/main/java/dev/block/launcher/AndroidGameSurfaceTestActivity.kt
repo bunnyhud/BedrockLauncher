@@ -117,7 +117,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         updateStatus("Surface destroyed")
     }
 
-    private fun acquireNativeWindow(holder: SurfaceHolder) {
+    override fun onDestroy() {\n        try { nativeBridge?.nativeRelease() } catch (_: Throwable) { }\n        nativeWindowState = "released on activity destroy"\n        super.onDestroy()\n    }\n\n    private fun acquireNativeWindow(holder: SurfaceHolder) {
         val bridge = nativeBridge ?: return
         nativeWindowState = try {
             if (bridge.nativeAcquire(holder.surface)) {
