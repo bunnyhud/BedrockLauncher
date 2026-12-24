@@ -1337,14 +1337,26 @@ class MainActivity : Activity() {
     private fun inspectJavaLaunchPlan(versionId: String) {
         try {
             val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
-            val runtimeName = prefs.getString("selected_runtime", "").orEmpty()
-            require(runtimeName.isNotBlank()) { "Сначала выбери Android Java Runtime в менеджере Runtime" }
-            require(runtimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Некорректное имя Runtime" }
-            val runtimeDir = File(filesDir, "java_runtimes/$runtimeName").canonicalFile
+            val requiredMajor = requiredJavaMajor(versionId)
             val runtimeRoot = File(filesDir, "java_runtimes").canonicalFile
+            val storedName = prefs.getString("selected_runtime", "").orEmpty()
+            val storedRuntime = if (storedName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) {
+                try { File(runtimeRoot, storedName).canonicalFile } catch (_: Exception) { null }
+            } else null
+            val storedIsValid = storedRuntime != null &&
+                storedRuntime.path.startsWith(runtimeRoot.path + File.separator) &&
+                storedRuntime.isDirectory && File(storedRuntime, "runtime.properties").isFile
+            val runtimeDir = storedRuntime?.takeIf {
+                storedIsValid && (requiredMajor == null || runtimeJavaMajor(it) == requiredMajor)
+            } ?: requiredMajor?.let { compatibleJavaRuntime(it) }?.canonicalFile
+                ?: error(
+                    if (requiredMajor == null) "Сначала импортируй Android Java Runtime в менеджере Runtime"
+                    else "Для Minecraft $versionId нужна Java $requiredMajor. Установи её в менеджере Runtime."
+                )
             require(runtimeDir.path.startsWith(runtimeRoot.path + File.separator) && runtimeDir.isDirectory) {
                 "Выбранный Runtime не найден"
             }
+            prefs.edit().putString("selected_runtime", runtimeDir.name).apply()
             val runtimeProperties = File(runtimeDir, "runtime.properties")
             val javaRelative = runtimeProperties.readLines().firstOrNull { it.startsWith("java=") }
                 ?.substringAfter("=")?.trim().orEmpty()
@@ -1353,7 +1365,6 @@ class MainActivity : Activity() {
             require(javaExecutable.path.startsWith(runtimeDir.path + File.separator) && javaExecutable.isFile) {
                 "В Runtime отсутствует указанный Java executable"
             }
-            val requiredMajor = requiredJavaMajor(versionId)
             val actualMajor = runtimeJavaMajor(runtimeDir)
             if (requiredMajor != null) {
                 require(actualMajor == requiredMajor) {
