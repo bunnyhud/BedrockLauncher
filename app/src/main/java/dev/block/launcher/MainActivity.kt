@@ -985,7 +985,34 @@ class MainActivity : Activity() {
     private var javaGameVersion = ""
 
     private fun javaCatalog() {
-        addHeading("JAVA EDITION", "Моды, шейдеры, ресурспаки и модпаки для Minecraft Java.")
+        addHeading("JAVA EDITION", "Java-каталог, профили и управление Android JRE.")
+        val runtimePanel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        runtimePanel.addView(text("JAVA RUNTIME MANAGER", 14f, green, true))
+        runtimePanel.addView(text("Импортируй Android OpenJDK .tar.xz для архитектуры своего устройства. Runtime хранится отдельно от APK.", 10f, pale))
+        runtimePanel.addView(action("＋  ИМПОРТИРОВАТЬ JRE (.tar.xz)", true) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-xz", "application/octet-stream"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, 104)
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+        val runtimes = JavaRuntimeManager.list(this)
+        runtimePanel.addView(text("УСТАНОВЛЕННЫЕ RUNTIME • ${runtimes.size}", 10f, green, true).apply {
+            setPadding(0, dp(8), 0, dp(3))
+        })
+        if (runtimes.isEmpty()) {
+            runtimePanel.addView(text("Пока нет установленной Java-среды.", 10f, muted))
+        } else {
+            runtimes.forEach { runtime ->
+                runtimePanel.addView(text("Java ${runtime.version} • ${runtime.architecture}", 11f, pale, true))
+            }
+        }
+        body.addView(runtimePanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
         val intro = vertical()
         intro.addView(text("MODRINTH • JAVA HUB", 16f, Color.WHITE, true))
         intro.addView(text("Выбирай тип контента, загрузчик и версию игры. NEXORA найдёт совместимые проекты и сохранит выбранный файл в библиотеку. Файлы JAR/ZIP не запускаются на Android.", 11f, pale))
@@ -1213,6 +1240,30 @@ class MainActivity : Activity() {
     @Deprecated("Platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 104 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            } ?: "android-jre.tar.xz"
+            if (busy) return
+            busy = true
+            Thread {
+                try {
+                    val runtime = JavaRuntimeManager.importTarXz(this, uri, name)
+                    runOnUiThread {
+                        busy = false
+                        toast("Установлена Java ${runtime.version} • ${runtime.architecture}")
+                        render()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        busy = false
+                        toast("Не удалось установить JRE: ${e.message ?: "ошибка"}")
+                    }
+                }
+            }.start()
+            return
+        }
         if (requestCode == 103 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             writeProfileZip(uri, activeProfileName())
