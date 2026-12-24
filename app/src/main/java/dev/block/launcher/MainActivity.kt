@@ -1118,6 +1118,8 @@ class MainActivity : Activity() {
         body.addView(text("Поддерживаются ZIP и TAR.XZ с Android ARM64 (aarch64) Runtime. Обычный Windows/Linux JRE не подойдёт. Импортируй архив только из доверенного источника: NEXORA проверит архитектуру libjvm.so и наличие bin/java.", 10f, muted))
         val runtimeRoot = File(filesDir, "java_runtimes").apply { mkdirs() }
         val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
+        body.addView(text("ПОДБОР JAVA ДЛЯ MINECRAFT", 11f, green, true))
+        body.addView(text("26.1+ — Java 25 • 1.20.5–1.21.x — Java 21 • 1.18–1.20.4 — Java 17 • 1.17 — Java 16 • 1.12–1.16.5 — Java 8. Для модпаков проверяй требования загрузчика.", 10f, muted))
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
@@ -1456,12 +1458,12 @@ class MainActivity : Activity() {
                 }
                 var total = 0L
                 var entries = 0
-                fun extractEntry(entryName: String, isDirectory: Boolean, input: java.io.InputStream) {
+                fun safeRuntimeEntryTarget(entryName: String, isDirectory: Boolean): File? {
                     entries++
                     require(entries <= 20000) { "В архиве слишком много файлов" }
                     var normalized = entryName.replace('\\', '/').trimEnd('/')
                     while (normalized.startsWith("./")) normalized = normalized.substring(2)
-                    if (normalized == "." && isDirectory) return
+                    if (normalized == "." && isDirectory) return null
                     require(normalized.isNotBlank() && !normalized.startsWith('/') &&
                         normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
                         "Небезопасный путь в архиве"
@@ -1470,6 +1472,10 @@ class MainActivity : Activity() {
                     require(out.path.startsWith(runtimeDir.canonicalPath + File.separator)) {
                         "Путь выходит за пределы runtime"
                     }
+                    return out
+                }
+                fun extractEntry(entryName: String, isDirectory: Boolean, input: java.io.InputStream) {
+                    val out = safeRuntimeEntryTarget(entryName, isDirectory) ?: return
                     if (isDirectory) {
                         out.mkdirs()
                     } else {
@@ -1494,11 +1500,32 @@ class MainActivity : Activity() {
                         ).use { tar ->
                             while (true) {
                                 val entry = tar.nextTarEntry ?: break
-                                require(!entry.isSymbolicLink && !entry.isLink &&
-                                    (entry.isFile || entry.isDirectory)) {
-                                    "Архив содержит ссылку или неподдерживаемый тип файла"
+                                if (entry.isSymbolicLink || entry.isLink) {
+                                    val out = safeRuntimeEntryTarget(entry.name, false) ?: continue
+                                    val linkName = entry.linkName.replace('\\', '/')
+                                    require(linkName.isNotBlank() && !linkName.startsWith('/') &&
+                                        !Regex("^[A-Za-z]:").containsMatchIn(linkName)) {
+                                        "Небезопасная ссылка в TAR.XZ"
+                                    }
+                                    val target = if (entry.isSymbolicLink)
+                                        File(out.parentFile, linkName).canonicalFile
+                                    else File(runtimeDir, linkName).canonicalFile
+                                    require(target.path.startsWith(runtimeDir.canonicalPath + File.separator) &&
+                                        target.path != out.path) { "Ссылка выходит за пределы runtime" }
+                                    out.parentFile?.mkdirs()
+                                    if (entry.isSymbolicLink) {
+                                        java.nio.file.Files.createSymbolicLink(out.toPath(), java.nio.file.Paths.get(linkName))
+                                    } else {
+                                        require(target.isFile) { "Цель жёсткой ссылки ещё не существует" }
+                                        java.nio.file.Files.createLink(out.toPath(), target.toPath())
+                                    }
+                                } else {
+                                    require(!entry.isCharacterDevice && !entry.isBlockDevice && !entry.isFIFO &&
+                                        (entry.isFile || entry.isDirectory)) {
+                                        "TAR.XZ содержит неподдерживаемый тип файла"
+                                    }
+                                    extractEntry(entry.name, entry.isDirectory, tar)
                                 }
-                                extractEntry(entry.name, entry.isDirectory, tar)
                             }
                         }
                     } else {
@@ -1571,7 +1598,9 @@ class MainActivity : Activity() {
                     .redirectErrorStream(true)
                     .apply {
                         environment()["JAVA_HOME"] = runtime.absolutePath
-                        environment()["LD_LIBRARY_PATH"] = loaderPath
+                        environment()["PATH"] = javaBin.parentFile.absolutePath + ":" + environment()["PATH"].orEmpty()
+                        environment()["LD_LIBRARY_PATH"] = loaderPath + ":/system/lib64:/vendor/lib64:/vendor/lib64/hw"
+                        environment()["HOME"] = filesDir.absolutePath
                         environment()["TMPDIR"] = cacheDir.absolutePath
                     }.start()
                 val completed = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
