@@ -37,9 +37,15 @@ object JavaRuntimeManager {
                         var unpacked = 0L
                         while (true) {
                             val entry = tar.nextTarEntry ?: break
-                            val relative = entry.name.replace('\\', '/').removePrefix("./")
-                            require(relative.isNotBlank() && !relative.startsWith("/") &&
-                                !relative.split('/').any { it == ".." }) { "В архиве обнаружен небезопасный путь" }
+                            var relative = entry.name.replace('\\', '/')
+                            while (relative.startsWith("./")) relative = relative.removePrefix("./")
+                            if (relative.isBlank() || relative == ".") {
+                                require(entry.isDirectory) { "В архиве обнаружен пустой путь" }
+                                continue
+                            }
+                            require(!relative.startsWith("/") && !relative.split('/').any { it == ".." }) {
+                                "В архиве обнаружен небезопасный путь"
+                            }
                             val out = File(staging, relative).canonicalFile
                             require(out.path.startsWith(staging.canonicalPath + File.separator)) {
                                 "Путь архива выходит за пределы папки runtime"
