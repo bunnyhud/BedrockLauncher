@@ -1116,6 +1116,16 @@ class MainActivity : Activity() {
             }, 104)
         }, LinearLayout.LayoutParams(-1, dp(42)))
         body.addView(text("Поддерживаются ZIP и TAR.XZ с Android ARM64 (aarch64) Runtime. Обычный Windows/Linux JRE не подойдёт. Импортируй архив только из доверенного источника: NEXORA проверит архитектуру libjvm.so и наличие bin/java.", 10f, muted))
+        body.addView(text("СКАЧАТЬ ПРОВЕРЕННЫЙ ANDROID ARM64 RUNTIME", 11f, green, true))
+        body.addView(text("Официальные сборки OpenJDK от AngelAuraMC. NEXORA проверит SHA-256 архива перед распаковкой. Размер загрузки — примерно 26–38 МБ.", 10f, muted))
+        listOf(8, 17, 21, 25).forEach { major ->
+            body.addView(action("⬇  СКАЧАТЬ JAVA $major • ARM64", false) {
+                downloadOfficialJavaRuntime(major)
+            }, LinearLayout.LayoutParams(-1, dp(36)).apply { bottomMargin = dp(3) })
+        }
+        body.addView(action("ИСТОЧНИК И ЛИЦЕНЗИИ OPENJDK", false) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AngelAuraMC/angelauramc-openjdk-build")))
+        }, LinearLayout.LayoutParams(-1, dp(34)))
         val runtimeRoot = File(filesDir, "java_runtimes").apply { mkdirs() }
         val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
         body.addView(text("ПОДБОР JAVA ДЛЯ MINECRAFT", 11f, green, true))
@@ -1195,7 +1205,15 @@ class MainActivity : Activity() {
     private fun compatibleJavaRuntime(requiredMajor: Int): File? {
         val root = File(filesDir, "java_runtimes")
         return root.listFiles()?.asSequence()
-            ?.filter { it.isDirectory && File(it, "runtime.properties").isFile && File(it, "bin/java").isFile }
+            ?.filter { runtime ->
+                val properties = File(runtime, "runtime.properties")
+                if (!runtime.isDirectory || !properties.isFile) return@filter false
+                val javaRelative = properties.readLines().firstOrNull { it.startsWith("java=") }
+                    ?.substringAfter("=")?.trim().orEmpty()
+                if (javaRelative.isBlank()) return@filter false
+                val executable = try { File(runtime, javaRelative).canonicalFile } catch (_: Exception) { return@filter false }
+                executable.path.startsWith(runtime.canonicalPath + File.separator) && executable.isFile
+            }
             ?.filter { runtimeJavaMajor(it) == requiredMajor }
             ?.sortedBy { it.name }
             ?.firstOrNull()
@@ -1595,9 +1613,13 @@ class MainActivity : Activity() {
         Thread {
             var destination: File? = null
             try {
-                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                } ?: "android-runtime.zip"
+                val displayName = if (uri.scheme == "file") {
+                    uri.lastPathSegment?.substringAfterLast('/') ?: "android-runtime.tar.xz"
+                } else {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } ?: "android-runtime.zip"
+                }
                 val safeName = displayName.substringBeforeLast('.', displayName)
                     .replace(Regex("[^A-Za-z0-9._-]"), "_").take(50).ifBlank { "runtime" }
                 val root = File(filesDir, "java_runtimes").apply { mkdirs() }
@@ -1730,6 +1752,111 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     busy = false
                     toast("Runtime не импортирован: ${e.message ?: "ошибка архива"}")
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadOfficialJavaRuntime(major: Int) {
+        if (busy) { toast("Дождись завершения текущей операции"); return }
+        if (!android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+            toast("Эти проверенные Runtime предназначены для Android ARM64")
+            return
+        }
+        val release = when (major) {
+            8 -> Triple(
+                "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download/jre8-android-arm64.tar.xz",
+                "9a59124d9791957d55c68be664ab76831f336cf2e1e1cd4414220c6fdbf0e06d",
+                "jre8-android-arm64.tar.xz"
+            )
+            17 -> Triple(
+                "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download/jre17-android-arm64.tar.xz",
+                "e162c860fe05ee4a4e4af7606437419879f6c748386a7b09fa77d10db6a64091",
+                "jre17-android-arm64.tar.xz"
+            )
+            21 -> Triple(
+                "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download/jre21-android-arm64.tar.xz",
+                "8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe",
+                "jre21-android-arm64.tar.xz"
+            )
+            25 -> Triple(
+                "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download/jre25-android-arm64.tar.xz",
+                "d3eb7afe2240c26728a1bb440502c5f18ac3883e932d202dd7f0c9bcbbce4c37",
+                "jre25-android-arm64.tar.xz"
+            )
+            else -> { toast("Эта версия Java пока недоступна для автоматической загрузки"); return }
+        }
+        busy = true
+        toast("Загружаем Java $major для Android ARM64…")
+        Thread {
+            var partial: File? = null
+            var connection: HttpURLConnection? = null
+            try {
+                var current = URL(release.first)
+                var connected = false
+                for (redirect in 0..5) {
+                    require(current.protocol.equals("https", true)) { "Разрешены только HTTPS-ссылки" }
+                    val host = current.host.lowercase(java.util.Locale.ROOT)
+                    require(host == "github.com" || host.endsWith(".githubusercontent.com")) {
+                        "Переадресация на неизвестный хост: $host"
+                    }
+                    val candidate = (current.openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "NEXORA-BEDROCK/0.9.1")
+                    }
+                    val code = candidate.responseCode
+                    if (code in 300..399) {
+                        val location = candidate.getHeaderField("Location")
+                            ?: error("Сервер вернул перенаправление без адреса")
+                        current = URL(current, location)
+                        candidate.disconnect()
+                        continue
+                    }
+                    require(code == HttpURLConnection.HTTP_OK) { "Сервер вернул HTTP $code" }
+                    connection = candidate
+                    connected = true
+                    break
+                }
+                require(connected && connection != null) { "Слишком много перенаправлений при загрузке Runtime" }
+                val archive = File(cacheDir, release.third)
+                partial = File(cacheDir, release.third + ".part")
+                partial.delete()
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                var downloaded = 0L
+                connection!!.inputStream.use { input ->
+                    partial.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            require(downloaded <= 100L * 1024 * 1024) { "Архив Runtime превышает лимит 100 МБ" }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                require(actualHash.equals(release.second, true)) {
+                    "SHA-256 не совпал. Архив удалён для безопасности."
+                }
+                if (archive.exists()) archive.delete()
+                require(partial.renameTo(archive)) { "Не удалось сохранить проверенный архив" }
+                partial = null
+                connection?.disconnect()
+                runOnUiThread {
+                    busy = false
+                    toast("Java $major загружена и проверена. Начинаем установку…")
+                    importJavaRuntime(Uri.fromFile(archive))
+                }
+            } catch (e: Exception) {
+                try { connection?.disconnect() } catch (_: Exception) {}
+                partial?.delete()
+                runOnUiThread {
+                    busy = false
+                    toast("Не удалось загрузить Java $major: ${e.message ?: "ошибка сети"}")
                 }
             }
         }.start()
