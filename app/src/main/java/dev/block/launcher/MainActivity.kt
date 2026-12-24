@@ -1120,6 +1120,11 @@ class MainActivity : Activity() {
         val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
         body.addView(text("ПОДБОР JAVA ДЛЯ MINECRAFT", 11f, green, true))
         body.addView(text("26.1+ — Java 25 • 1.20.5–1.21.x — Java 21 • 1.18–1.20.4 — Java 17 • 1.17 — Java 16 • 1.12–1.16.5 — Java 8. Для модпаков проверяй требования загрузчика.", 10f, muted))
+        val runtimePrefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+        val selectedRuntime = runtimePrefs.getString("selected_runtime", "")
+        val selectedRuntimeFile = runtimes.firstOrNull { it.name == selectedRuntime }
+        body.addView(text("ВЫБРАННЫЙ RUNTIME: ${selectedRuntimeFile?.name ?: "не выбран"}", 11f, if (selectedRuntimeFile != null) green else muted, true))
+        body.addView(text("Выбор сохраняется и станет основным Java Runtime после подключения игрового движка. Совместимость проверяй по требованиям конкретной версии Minecraft.", 10f, muted))
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
@@ -1127,7 +1132,14 @@ class MainActivity : Activity() {
                 it.startsWith("architecture=") || it.startsWith("javaVersion=") || it.startsWith("libjvm=")
             }.joinToString(" • ")
             val javaRelative = properties.firstOrNull { it.startsWith("java=") }?.substringAfter("=")
-            body.addView(text("• ${runtime.name}  —  $info", 10f, pale))
+            val runtimeVersion = properties.firstOrNull { it.startsWith("javaVersion=") }?.substringAfter("=") ?: "unknown"
+            val isSelected = runtime.name == selectedRuntime
+            body.addView(text("${if (isSelected) "✓ " else "• "}${runtime.name}  —  ${info}", 10f, if (isSelected) green else pale, isSelected))
+            body.addView(action(if (isSelected) "✓  ОСНОВНОЙ RUNTIME" else "ВЫБРАТЬ JAVA ${runtimeVersion}", isSelected) {
+                runtimePrefs.edit().putString("selected_runtime", runtime.name).apply()
+                toast("Основной Java Runtime: ${runtime.name}")
+                render()
+            }, LinearLayout.LayoutParams(-1, dp(36)))
             if (!javaRelative.isNullOrBlank() && javaRelative != "not-found") {
                 body.addView(action("▶  ПРОВЕРИТЬ JAVA RUNTIME • ${runtime.name}", false) {
                     testJavaRuntime(runtime, javaRelative)
@@ -1140,6 +1152,8 @@ class MainActivity : Activity() {
                     .setNegativeButton("ОТМЕНА", null)
                     .setPositiveButton("УДАЛИТЬ") { _, _ ->
                         if (runtime.deleteRecursively()) {
+                            if (runtimePrefs.getString("selected_runtime", "") == runtime.name)
+                                runtimePrefs.edit().remove("selected_runtime").apply()
                             toast("Runtime удалён")
                             render()
                         } else toast("Не удалось удалить Runtime")
