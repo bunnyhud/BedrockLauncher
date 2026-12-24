@@ -328,10 +328,10 @@ class MainActivity : Activity() {
         val buttons = horizontal().apply {
             gravity = Gravity.CENTER
         }
-        buttons.addView(action("Обновить", true) { openMinecraftStore() },
+        buttons.addView(action("▶  ИГРАТЬ", true) { launchGame() },
             LinearLayout.LayoutParams(dp(132), dp(40)).apply { rightMargin = dp(12) })
-        buttons.addView(action("Отмена") { toast("Запуск не выполняется.") },
-            LinearLayout.LayoutParams(dp(122), dp(40)))
+        buttons.addView(action("⚙  НАСТРОЙКИ") { tab = "НАСТРОЙКИ"; render() },
+            LinearLayout.LayoutParams(dp(142), dp(40)))
         hero.addView(buttons, FrameLayout.LayoutParams(-2, dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(14)
         })
