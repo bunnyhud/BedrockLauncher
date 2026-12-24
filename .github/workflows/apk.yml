@@ -102,7 +102,7 @@ jobs:
                   exit 1
                 fi
                 queue+=("$dependency_path")
-              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \[\(.*\)\].*/\\1/p')
+              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')
             done
             echo "$name: recursive JLI/JVM dependency closure is bundled or provided by Android."
           done
