@@ -48,7 +48,7 @@ object JavaRuntimeManager {
                                 entry.isDirectory -> require(out.mkdirs() || out.isDirectory) { "Не удалось создать папку" }
                                 entry.isSymbolicLink -> {
                                     val link = Paths.get(entry.linkName)
-                                    require(!link.isAbsolute && !link.toString().split('/').any { it == ".." }) {
+                                    require(!link.isAbsolute) {
                                         "Недопустимая символическая ссылка"
                                     }
                                     out.parentFile?.mkdirs()
