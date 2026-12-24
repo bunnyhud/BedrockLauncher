@@ -26,6 +26,15 @@ class JvmProbeActivity : Activity() {
         tempDirectory: String
     ): String
 
+    private external fun nativeLaunchJliVersionProbe(
+        jliPath: String,
+        javaExecutable: String,
+        javaHome: String,
+        libraryPath: String,
+        userHome: String,
+        tempDirectory: String
+    ): String
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(7, 16, 28)
@@ -49,8 +58,17 @@ class JvmProbeActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
         }
+        val jliButton = TextView(this).apply {
+            text = "ЗАПУСТИТЬ JLI -version"
+            textSize = 14f
+            setTextColor(Color.rgb(90, 190, 255))
+            gravity = Gravity.CENTER
+            setPadding(24, 18, 24, 18)
+            isEnabled = false
+        }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
         root.addView(result, LinearLayout.LayoutParams(-1, -2))
+        root.addView(jliButton, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
 
         val runtime = File(intent.getStringExtra("runtime") ?: "")
@@ -64,6 +82,32 @@ class JvmProbeActivity : Activity() {
             result.text = "ОШИБКА: Runtime/JLI/JVM не найдены или путь выходит за каталог Runtime."
             result.setTextColor(Color.rgb(255, 130, 130))
             return
+        }
+
+        val javaExecutable = File(runtimeRoot, "bin/java").canonicalFile
+        jliButton.isEnabled = javaExecutable.isFile
+        jliButton.setOnClickListener {
+            jliButton.isEnabled = false
+            result.text = "Запускается JLI_Launch(java -version)…"
+            Thread {
+                val libraryDirs = runtimeRoot.walkTopDown()
+                    .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
+                    .take(64).map { it.absolutePath }.toList()
+                val nativePath = (libraryDirs + jli.parentFile.absolutePath + jvm.parentFile.absolutePath)
+                    .distinct().joinToString(":")
+                val jliOutput = try {
+                    nativeLaunchJliVersionProbe(
+                        jli.canonicalPath, javaExecutable.absolutePath, runtimeRoot.absolutePath,
+                        nativePath, filesDir.absolutePath, cacheDir.absolutePath
+                    )
+                } catch (error: Throwable) {
+                    "JLI probe failed: ${error.javaClass.simpleName}: ${error.message}"
+                }
+                runOnUiThread {
+                    result.text = jliOutput + "\\n\\nJLI -version is a launcher smoke test, not Minecraft."
+                    jliButton.isEnabled = true
+                }
+            }.start()
         }
 
         Thread {
