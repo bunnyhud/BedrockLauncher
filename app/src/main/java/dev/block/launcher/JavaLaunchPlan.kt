@@ -33,8 +33,13 @@ internal object JavaLaunchPlan {
         versionDir: File,
         workingDirectory: File,
         runtimeDirectory: File,
-        features: Map<String, Boolean> = emptyMap()
+        features: Map<String, Boolean> = emptyMap(),
+        resolutionWidth: Int = 1280,
+        resolutionHeight: Int = 720
     ): Plan {
+        require(resolutionWidth in 1..16384 && resolutionHeight in 1..16384) {
+            "Invalid Minecraft window resolution"
+        }
         require(File(versionDir, "install.complete").isFile) { "Minecraft version is not completely installed" }
         val manifestFile = File(versionDir, "version.json")
         require(manifestFile.isFile) { "Version manifest is missing" }
@@ -144,8 +149,8 @@ internal object JavaLaunchPlan {
             "\${user_properties}" to "{}",
             "\${clientid}" to "",
             "\${auth_xuid}" to "",
-            "\${resolution_width}" to "1280",
-            "\${resolution_height}" to "720"
+            "\${resolution_width}" to resolutionWidth.toString(),
+            "\${resolution_height}" to resolutionHeight.toString()
         )
 
         val arguments = manifest.optJSONObject("arguments")
