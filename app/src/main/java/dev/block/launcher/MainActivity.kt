@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private val game = "com.mojang.minecraftpe"
     private lateinit var body: LinearLayout
     private var tab = "ОБЗОР"
+    private var activeEdition = "BEDROCK"
     private var busy = false
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
@@ -96,13 +97,31 @@ class MainActivity : Activity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         hideSystemUi()
         tab = state?.getString("tab") ?: "ОБЗОР"
+        activeEdition = state?.getString("edition")
+            ?: getSharedPreferences("nexora_launcher", MODE_PRIVATE).getString("edition", "BEDROCK")
+            ?: "BEDROCK"
+        if (tab == "JAVA") activeEdition = "JAVA"
         val musicPrefs = getSharedPreferences("nexora_music", MODE_PRIVATE)
         musicUri = musicPrefs.getString("uri", null)?.let { Uri.parse(it) }
         musicTitle = musicPrefs.getString("title", "Песня не выбрана") ?: "Песня не выбрана"
         render()
     }
     override fun onSaveInstanceState(out: Bundle) {
-        out.putString("tab", tab); super.onSaveInstanceState(out)
+        out.putString("tab", tab)
+        out.putString("edition", activeEdition)
+        super.onSaveInstanceState(out)
+    }
+
+    private fun selectEdition(edition: String) {
+        activeEdition = edition
+        getSharedPreferences("nexora_launcher", MODE_PRIVATE).edit().putString("edition", edition).apply()
+        tab = if (edition == "JAVA") "JAVA" else "ОБЗОР"
+        render()
+    }
+
+    private fun javaRuntimeStatus(): String {
+        val count = JavaRuntimeManager.list(this).size
+        return if (count == 0) "JRE НЕ УСТАНОВЛЕНА" else "$count RUNTIME"
     }
 
     private fun render() {
@@ -168,6 +187,10 @@ class MainActivity : Activity() {
                 ).apply { gravity = Gravity.CENTER; maxLines = 1 })
                 setPadding(dp(2), dp(4), dp(2), dp(4))
                 setOnClickListener {
+                    if (item == "JAVA") {
+                        activeEdition = "JAVA"
+                        getSharedPreferences("nexora_launcher", MODE_PRIVATE).edit().putString("edition", activeEdition).apply()
+                    }
                     if (tab != item) { tab = item; render() }
                 }
             }, LinearLayout.LayoutParams(-1, dp(49)).apply { bottomMargin = dp(3) })
@@ -181,11 +204,19 @@ class MainActivity : Activity() {
 
         val workspace = vertical()
         val top = horizontal().apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(8), dp(5))
         }
-        val gameStatus = text(if (version() == null) "●  ИГРА НЕ НАЙДЕНА" else "●  MINECRAFT ${version()}", 9f,
-            if (version() == null) Color.rgb(255, 190, 100) else green, true)
+        top.addView(action("☕  JAVA", activeEdition == "JAVA") { selectEdition("JAVA") },
+            LinearLayout.LayoutParams(dp(112), dp(32)).apply { rightMargin = dp(5) })
+        top.addView(action("▣  BEDROCK", activeEdition == "BEDROCK") { selectEdition("BEDROCK") },
+            LinearLayout.LayoutParams(dp(126), dp(32)).apply { rightMargin = dp(8) })
+        top.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val gameStatus = text(
+            if (activeEdition == "JAVA") "●  JAVA ENGINE • ${javaRuntimeStatus()}"
+            else if (version() == null) "●  BEDROCK НЕ НАЙДЕНА" else "●  BEDROCK ${version()}",
+            9f, if (activeEdition == "JAVA" || version() != null) green else Color.rgb(255, 190, 100), true
+        )
         top.addView(gameStatus)
         top.addView(android.view.View(this), LinearLayout.LayoutParams(dp(12), 1))
         top.addView(text("🧑🏻", 22f, Color.WHITE, true).apply {
@@ -220,6 +251,7 @@ class MainActivity : Activity() {
             "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
             "JAVA" -> javaCatalog()
+            "JAVA_SETTINGS" -> javaSettingsPage()
             "СЕРВЕРЫ" -> servers()
             "НАСТРОЙКИ" -> settings()
             "МУЗЫКА" -> musicPage()
@@ -297,10 +329,10 @@ class MainActivity : Activity() {
         val buttons = horizontal().apply {
             gravity = Gravity.CENTER
         }
-        buttons.addView(action("Обновить", true) { openMinecraftStore() },
+        buttons.addView(action("▶  ИГРАТЬ", true) { launchGame() },
             LinearLayout.LayoutParams(dp(132), dp(40)).apply { rightMargin = dp(12) })
-        buttons.addView(action("Отмена") { toast("Запуск не выполняется.") },
-            LinearLayout.LayoutParams(dp(122), dp(40)))
+        buttons.addView(action("⚙  НАСТРОЙКИ") { tab = "НАСТРОЙКИ"; render() },
+            LinearLayout.LayoutParams(dp(142), dp(40)))
         hero.addView(buttons, FrameLayout.LayoutParams(-2, dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(14)
         })
@@ -673,7 +705,8 @@ class MainActivity : Activity() {
                             .setNegativeButton("ЗАКРЫТЬ", null).show()
                     } else if (links.size == 1) {
                         android.app.AlertDialog.Builder(this).setTitle("Скачать " + title + "?")
-                            .setMessage(links[0].first + "\nФайл попадёт в библиотеку NEXORA.")
+                            .setMessage(links[0].first + "
+Файл попадёт в библиотеку NEXORA.")
                             .setNegativeButton("ОТМЕНА", null)
                             .setPositiveButton("СКАЧАТЬ") { _, _ -> downloadFile(links[0].second) }.show()
                     } else {
@@ -890,7 +923,8 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle(dir.name).setItems(labels) { _, which ->
             val file = files[which]
             android.app.AlertDialog.Builder(this).setTitle(file.name)
-                .setMessage("${formatSize(file.length())}\n${file.absolutePath}")
+                .setMessage("${formatSize(file.length())}
+${file.absolutePath}")
                 .setPositiveButton("Удалить") { _, _ -> file.delete(); render() }
                 .setNegativeButton("Закрыть", null).show()
         }.show()
@@ -948,7 +982,8 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(uri)?.use { raw ->
                 ZipOutputStream(raw).use { zip ->
                     zip.putNextEntry(ZipEntry("nexora-profile.txt"))
-                    zip.write(("NEXORA Java profile: $name\nCreated by NEXORA BEDROCK").toByteArray())
+                    zip.write(("NEXORA Java profile: $name
+Created by NEXORA BEDROCK").toByteArray())
                     zip.closeEntry()
                     dir.listFiles()?.filter { it.isFile }?.forEach { file ->
                         zip.putNextEntry(ZipEntry(file.name))
@@ -984,8 +1019,152 @@ class MainActivity : Activity() {
     private var javaLoader = ""
     private var javaGameVersion = ""
 
+    private fun javaSettingsPage() {
+        addHeading("НАСТРОЙКИ JAVA", "Параметры профиля NEXORA. Они сохраняются отдельно и будут передаваться игровому движку после его интеграции.")
+        val prefs = getSharedPreferences("nexora_java_game_settings", MODE_PRIVATE)
+        val panel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        fun slider(label: String, key: String, min: Int, max: Int, default: Int, suffix: String = "") {
+            val row = horizontal()
+            val value = text("", 11f, green, true)
+            row.addView(text(label, 12f, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(value)
+            panel.addView(row)
+            val seek = SeekBar(this).apply {
+                this.max = max - min
+                progress = (prefs.getInt(key, default).coerceIn(min, max) - min)
+                progressTintList = ColorStateList.valueOf(green)
+                thumbTintList = ColorStateList.valueOf(green)
+            }
+            fun show(v: Int) { value.text = "$v$suffix" }
+            show(seek.progress + min)
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val v = progress + min
+                    show(v)
+                    if (fromUser) prefs.edit().putInt(key, v).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+            panel.addView(seek, LinearLayout.LayoutParams(-1, dp(36)))
+        }
+        fun toggle(label: String, key: String, default: Boolean) {
+            panel.addView(CheckBox(this).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                buttonTintList = ColorStateList.valueOf(green)
+                isChecked = prefs.getBoolean(key, default)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+            })
+        }
+        panel.addView(text("ГРАФИКА", 12f, green, true).apply { setPadding(0, dp(5), 0, dp(4)) })
+        slider("Поле зрения (FOV)", "fov", 30, 110, 70)
+        slider("Дальность прорисовки", "render_distance", 2, 32, 12, " чанков")
+        slider("Максимум FPS", "max_fps", 30, 240, 120)
+        slider("Масштаб интерфейса", "gui_scale", 0, 4, 0)
+        slider("Яркость / гамма", "gamma", 0, 100, 50, "%")
+        panel.addView(text("ЭФФЕКТЫ И ПРОИЗВОДИТЕЛЬНОСТЬ", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        toggle("Вертикальная синхронизация (VSync)", "vsync", true)
+        toggle("Частицы", "particles", true)
+        toggle("Облака", "clouds", true)
+        toggle("Сглаживание интерфейса", "smooth_ui", true)
+        toggle("Автоматически выбирать оптимальную графику", "auto_graphics", false)
+        panel.addView(text("УПРАВЛЕНИЕ", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        slider("Чувствительность мыши / касания", "sensitivity", 1, 200, 100, "%")
+        toggle("Инвертировать ось Y", "invert_y", false)
+        toggle("Показывать экранные кнопки", "touch_controls", true)
+        panel.addView(text("ПАМЯТЬ И JVM", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        slider("Память Java (RAM)", "memory_mb", 512, 8192, 2048, " МБ")
+        val jvmArgs = EditText(this).apply {
+            hint = "-XX:+UseG1GC -Dfile.encoding=UTF-8"
+            setText(prefs.getString("jvm_args", ""))
+            setTextColor(pale); setHintTextColor(muted); textSize = 11f
+            minLines = 2; maxLines = 4
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        panel.addView(text("ДОПОЛНИТЕЛЬНЫЕ JVM-АРГУМЕНТЫ", 10f, muted, true))
+        panel.addView(jvmArgs, LinearLayout.LayoutParams(-1, dp(70)).apply { topMargin = dp(4) })
+        panel.addView(action("СОХРАНИТЬ JVM-АРГУМЕНТЫ", true) {
+            val args = jvmArgs.text.toString().trim()
+            if (args.length > 2000 || args.contains("\u0000")) toast("Слишком длинные или недопустимые аргументы")
+            else { prefs.edit().putString("jvm_args", args).apply(); toast("Параметры JVM сохранены") }
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
+        body.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        body.addView(action("↶  СБРОСИТЬ НАСТРОЙКИ", true) {
+            android.app.AlertDialog.Builder(this).setTitle("Сбросить настройки Java?")
+                .setMessage("Все параметры вернутся к значениям по умолчанию.")
+                .setNegativeButton("Отмена", null).setPositiveButton("Сбросить") { _, _ ->
+                    prefs.edit().clear().apply()
+                    render()
+                }.show()
+        }, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(action("←  НАЗАД К JAVA", false) { tab = "JAVA"; render() },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        body.addView(text("Пока это сохранённый профиль настроек NEXORA: текущая сборка ещё не применяет эти значения к Minecraft Java, поскольку игровой движок и запуск JVM находятся в разработке.", 10f, muted))
+    }
+
     private fun javaCatalog() {
-        addHeading("JAVA EDITION", "Моды, шейдеры, ресурспаки и модпаки для Minecraft Java.")
+        addHeading("JAVA EDITION", "Java-каталог, профили и управление Android JRE.")
+        body.addView(action("⚙  НАСТРОЙКИ JAVA", true) { tab = "JAVA_SETTINGS"; render() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+        val runtimePanel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        runtimePanel.addView(text("JAVA RUNTIME MANAGER", 14f, green, true))
+        runtimePanel.addView(text("Импортируй Android OpenJDK .tar.xz для архитектуры своего устройства. Runtime хранится отдельно от APK.", 10f, pale))
+        runtimePanel.addView(action("＋  ИМПОРТИРОВАТЬ JRE (.tar.xz)", true) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-xz", "application/octet-stream"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, 104)
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+        val runtimes = JavaRuntimeManager.list(this)
+        runtimePanel.addView(text("УСТАНОВЛЕННЫЕ RUNTIME • ${runtimes.size}", 10f, green, true).apply {
+            setPadding(0, dp(8), 0, dp(3))
+        })
+        if (runtimes.isEmpty()) {
+            runtimePanel.addView(text("Пока нет установленной Java-среды.", 10f, muted))
+        } else {
+            runtimes.forEach { runtime ->
+                val row = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(text("Java ${runtime.version} • ${runtime.architecture}", 11f, pale, true),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(action("УДАЛИТЬ") {
+                    android.app.AlertDialog.Builder(this).setTitle("Удалить Java Runtime?")
+                        .setMessage("Java ${runtime.version} • ${runtime.architecture}")
+                        .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
+                            try {
+                                JavaRuntimeManager.remove(this, runtime.directory.name)
+                                toast("Runtime удалён")
+                                render()
+                            } catch (e: Exception) { toast("Ошибка удаления: ${e.message}") }
+                        }.show()
+                })
+                runtimePanel.addView(row)
+            }
+        }
+        body.addView(runtimePanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+        val versionPanel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        versionPanel.addView(text("ОФИЦИАЛЬНЫЕ ВЕРСИИ MINECRAFT JAVA", 14f, green, true))
+        versionPanel.addView(text("Каталог Release и Snapshot из официального манифеста Mojang.", 10f, pale))
+        versionPanel.addView(action("↻  ОБНОВИТЬ СПИСОК ВЕРСИЙ", true) {
+            loadOfficialJavaVersions(versionPanel)
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        body.addView(versionPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        loadOfficialJavaVersions(versionPanel)
+
         val intro = vertical()
         intro.addView(text("MODRINTH • JAVA HUB", 16f, Color.WHITE, true))
         intro.addView(text("Выбирай тип контента, загрузчик и версию игры. NEXORA найдёт совместимые проекты и сохранит выбранный файл в библиотеку. Файлы JAR/ZIP не запускаются на Android.", 11f, pale))
@@ -1050,6 +1229,143 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
         }, LinearLayout.LayoutParams(-1, dp(40)))
         body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Установка Java runtime и запуск Java-игр требуют отдельного игрового окружения.", 10f, muted))
+    }
+
+    private fun loadOfficialJavaVersions(target: LinearLayout) {
+        target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+        target.addView(text("Загружаем официальный список…", 10f, muted))
+        Thread {
+            try {
+                val versions = JavaVersionCatalog.latest()
+                runOnUiThread {
+                    if (tab != "JAVA") return@runOnUiThread
+                    target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+                    target.addView(text("НАЙДЕНО ВЕРСИЙ: ${versions.size}", 10f, green, true))
+                    versions.forEach { version ->
+                        val row = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
+                        val kind = if (version.type == "release") "RELEASE" else "SNAPSHOT"
+                        row.addView(text("${version.id}  •  $kind", 11f, pale, true),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                        row.addView(action("ВЫБРАТЬ") {
+                            inspectOfficialJavaVersion(version)
+                        })
+                        target.addView(row, LinearLayout.LayoutParams(-1, dp(38)))
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (tab == "JAVA") {
+                        target.removeViews(3, (target.childCount - 3).coerceAtLeast(0))
+                        target.addView(text("Не удалось получить манифест: ${e.message ?: "ошибка сети"}", 10f, Color.rgb(255, 170, 120)))
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun inspectOfficialJavaVersion(version: JavaVersionCatalog.Version) {
+        Thread {
+            try {
+                val metadata = JavaVersionCatalog.metadata(version)
+                val downloads = metadata.optJSONObject("downloads")
+                val client = downloads?.optJSONObject("client")
+                val clientUrl = client?.optString("url").orEmpty()
+                val size = client?.optLong("size", 0L) ?: 0L
+                val libraries = metadata.optJSONArray("libraries")?.length() ?: 0
+                val assets = metadata.optJSONObject("assetIndex")?.optString("id") ?: "не указан"
+                getSharedPreferences("nexora_java", MODE_PRIVATE).edit()
+                    .putString("selected_official_version", version.id)
+                    .putString("selected_official_version_type", version.type)
+                    .putString("selected_official_version_metadata", version.url)
+                    .apply()
+                runOnUiThread {
+                    if (tab != "JAVA") return@runOnUiThread
+                    val details = "Тип: ${version.type.uppercase()}\nДата: ${version.releaseTime}\nБиблиотек: $libraries\nAsset index: $assets\nРазмер client.jar: ${if (size > 0) "%.1f МБ".format(size / 1048576.0) else "не указан"}\n\nВерсия сохранена как выбранная."
+                    val installed = JavaGameFiles.installedClient(this, version.id)
+                    val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+                    val librariesReady = prefs.getBoolean("java_libraries_${version.id}", false)
+                    val assetsReady = prefs.getBoolean("java_assets_${version.id}", false)
+                    val indexReady = JavaGameFiles.isAssetIndexVerified(this, version.id, metadata)
+                    val statusText = "Client JAR: ${if (installed != null) "готов" else "не загружен"}" +
+                        "\nБиблиотеки: ${if (librariesReady) "загружены" else "не загружены"}" +
+                        "\nAsset index: ${if (indexReady) "готов" else "не загружен"}" +
+                        "\nAssets: ${if (assetsReady) "загружены" else "не загружены"}"
+                    val nextAction = when {
+                        installed == null -> "СКАЧАТЬ CLIENT.JAR"
+                        !librariesReady -> "СКАЧАТЬ БИБЛИОТЕКИ"
+                        !indexReady -> "СКАЧАТЬ ASSET INDEX"
+                        !assetsReady -> "СКАЧАТЬ ASSETS"
+                        else -> "ФАЙЛЫ ЗАГРУЖЕНЫ"
+                    }
+                    val dialog = android.app.AlertDialog.Builder(this)
+                        .setTitle("Minecraft Java ${version.id}")
+                        .setMessage(details + "\n\n" + statusText)
+                        .setNegativeButton("Закрыть", null)
+                        .setNeutralButton("Копировать URL") { _, _ ->
+                            if (clientUrl.startsWith("https://")) {
+                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Minecraft client.jar", clientUrl))
+                                toast("URL скопирован")
+                            } else toast("Ссылка client.jar отсутствует")
+                        }
+                        .setPositiveButton(nextAction, null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
+                            isEnabled = nextAction != "ФАЙЛЫ ЗАГРУЖЕНЫ"
+                            setOnClickListener {
+                                isEnabled = false
+                                text = "ЗАГРУЗКА…"
+                                toast("Загружаем файлы Minecraft ${version.id}…")
+                                Thread {
+                                    try {
+                                        val result = when {
+                                            installed == null -> {
+                                                val file = JavaGameFiles.downloadClient(this@MainActivity, version.id, metadata)
+                                                "Client JAR готов: ${file.length() / 1048576} МБ"
+                                            }
+                                            !librariesReady -> {
+                                                val summary = JavaGameFiles.downloadLibraries(this@MainActivity, version.id, metadata)
+                                                prefs.edit().putBoolean("java_libraries_${version.id}", true).apply()
+                                                "Библиотеки: ${summary.downloaded} скачано, ${summary.skipped} уже проверено"
+                                            }
+                                            !indexReady -> {
+                                                val file = JavaGameFiles.downloadAssetIndex(this@MainActivity, version.id, metadata)
+                                                "Asset index загружен: ${file.length() / 1024} КБ"
+                                            }
+                                            !assetsReady -> {
+                                                val summary = JavaGameFiles.downloadAssets(this@MainActivity, version.id, metadata)
+                                                prefs.edit().putBoolean("java_assets_${version.id}", true).apply()
+                                                "Assets: ${summary.downloaded} скачано, ${summary.skipped} уже проверено"
+                                            }
+                                            else -> "Файлы уже загружены"
+                                        }
+                                        runOnUiThread {
+                                            if (!isFinishing) {
+                                                toast(result)
+                                                dialog.dismiss()
+                                                inspectOfficialJavaVersion(version)
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        runOnUiThread {
+                                            if (!isFinishing) {
+                                                toast("Ошибка загрузки: ${e.message ?: "ошибка"}")
+                                                isEnabled = true
+                                                text = "ПОВТОРИТЬ"
+                                            }
+                                        }
+                                    }
+                                }.start()
+                            }
+                        }
+                    }
+                    dialog.show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Не удалось прочитать версию: ${e.message ?: "ошибка"}") }
+            }
+        }.start()
     }
 
     private fun searchModrinth(term: String) {
@@ -1213,6 +1529,30 @@ class MainActivity : Activity() {
     @Deprecated("Platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 104 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            } ?: "android-jre.tar.xz"
+            if (busy) return
+            busy = true
+            Thread {
+                try {
+                    val runtime = JavaRuntimeManager.importTarXz(this, uri, name)
+                    runOnUiThread {
+                        busy = false
+                        toast("Установлена Java ${runtime.version} • ${runtime.architecture}")
+                        render()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        busy = false
+                        toast("Не удалось установить JRE: ${e.message ?: "ошибка"}")
+                    }
+                }
+            }.start()
+            return
+        }
         if (requestCode == 103 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             writeProfileZip(uri, activeProfileName())

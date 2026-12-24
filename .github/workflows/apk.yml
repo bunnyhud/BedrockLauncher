@@ -1,6 +1,8 @@
 name: Build NEXORA BEDROCK APK
 on:
   push:
+    branches: [main, feature/java-engine-foundation]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
