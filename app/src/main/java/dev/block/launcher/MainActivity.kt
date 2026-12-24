@@ -1080,17 +1080,33 @@ class MainActivity : Activity() {
 
 
 
+    private var officialJavaVersionRows: List<JSONObject> = emptyList()
+
     private fun javaVersionsPage() {
         addHeading("JAVA VERSION MANAGER", "Официальный каталог Mojang • загрузка клиентских файлов по версиям")
         val intro = vertical()
         intro.addView(text("УСТАНОВКА JAVA-ВЕРСИЙ", 15f, green, true))
-        intro.addView(text("Загружаем список непосредственно из официального манифеста Minecraft. На этом этапе NEXORA сохраняет метаданные версии и клиентский JAR отдельно. Для полноценного запуска ещё потребуются библиотеки, подходящая Java Runtime и графический движок.", 11f, pale))
+        intro.addView(text("Каталог содержит официальные release и snapshot версии Mojang, включая старые версии. Поиск работает по всему загруженному манифесту. NEXORA скачивает клиент, библиотеки и игровые ресурсы; Android Runtime и графический движок ещё предстоит подключить для запуска.", 11f, pale))
         card(intro)
-        val status = text("Нажми «ОБНОВИТЬ СПИСОК», чтобы получить доступные версии.", 11f, muted)
+        val status = text("Нажми «ОБНОВИТЬ СПИСОК», чтобы загрузить полный официальный каталог.", 11f, muted)
         body.addView(status)
+        val filter = EditText(this).apply {
+            hint = "Найти версию: 1.8.9, 1.12.2, 1.20.4..."
+            setSingleLine(true); setTextSize(12f); setTextColor(pale); setHintTextColor(muted)
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        body.addView(filter, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5); bottomMargin = dp(6) })
         val results = vertical()
         body.addView(results)
-        body.addView(action("↻  ОБНОВИТЬ СПИСОК ВЕРСИЙ", true) {
+        filter.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (officialJavaVersionRows.isNotEmpty()) renderOfficialJavaVersions(s?.toString().orEmpty(), status, results)
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        body.addView(action("↻  ОБНОВИТЬ ПОЛНЫЙ СПИСОК ВЕРСИЙ", true) {
             loadOfficialJavaVersions(status, results)
         }, LinearLayout.LayoutParams(-1, dp(43)))
         body.addView(action("ОТКРЫТЬ ПАПКУ JAVA-ФАЙЛОВ") {
@@ -1099,8 +1115,43 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(40)))
     }
 
+    private fun renderOfficialJavaVersions(query: String, status: TextView, results: LinearLayout) {
+        results.removeAllViews()
+        val q = query.trim()
+        val matches = if (q.isBlank()) officialJavaVersionRows.take(60)
+            else officialJavaVersionRows.filter { it.optString("id").contains(q, true) }.take(100)
+        status.text = if (q.isBlank())
+            "Каталог: ${officialJavaVersionRows.size} релизов и снапшотов • последние ${matches.size} показаны."
+        else "Найдено: ${matches.size} • поиск по полному каталогу (показано максимум 100)."
+        if (matches.isEmpty()) {
+            results.addView(text("Ничего не найдено. Проверь номер версии.", 11f, muted))
+            return
+        }
+        matches.forEach { item ->
+            val id = item.optString("id")
+            val type = item.optString("type")
+            val row = vertical().apply {
+                background = getDrawable(R.drawable.nexora_glass)
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+            }
+            val jar = File(filesDir, "java_versions/$id/client.jar")
+            val installed = jar.isFile
+            row.addView(text(id, 14f, Color.WHITE, true))
+            row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
+            row.addView(text(
+                if (installed) "✓ КЛИЕНТ НА ДИСКЕ • ${formatSize(jar.length())}"
+                else "НЕ УСТАНОВЛЕНА",
+                9f, if (installed) green else muted, installed
+            ))
+            row.addView(action(if (installed) "ПЕРЕУСТАНОВИТЬ $id" else "УСТАНОВИТЬ $id", true) {
+                installOfficialJavaClient(id, item.optString("url"))
+            })
+            results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+        }
+    }
+
     private fun loadOfficialJavaVersions(status: TextView, results: LinearLayout) {
-        status.text = "Получаем официальный список версий…"
+        status.text = "Получаем полный официальный список версий…"
         results.removeAllViews()
         Thread {
             try {
@@ -1119,31 +1170,11 @@ class MainActivity : Activity() {
                     val item = versions.getJSONObject(i)
                     val type = item.optString("type")
                     if (type == "release" || type == "snapshot") versionRows.add(item)
-                    if (versionRows.size >= 45) break
                 }
                 runOnUiThread {
                     if (tab != "JAVA ВЕРСИИ") return@runOnUiThread
-                    status.text = "Официальный каталог загружен • показаны последние ${versionRows.size} релизов и снапшотов."
-                    versionRows.forEach { item ->
-                        val id = item.optString("id")
-                        val type = item.optString("type")
-                        val row = vertical().apply {
-                            background = getDrawable(R.drawable.nexora_glass)
-                            setPadding(dp(10), dp(7), dp(10), dp(7))
-                        }
-                        val installed = File(filesDir, "java_versions/$id/client.jar").isFile
-                        row.addView(text(id, 14f, Color.WHITE, true))
-                        row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
-                        row.addView(text(
-                            if (installed) "✓ УСТАНОВЛЕНА • ${formatSize(File(filesDir, "java_versions/$id/client.jar").length())}"
-                            else "НЕ УСТАНОВЛЕНА",
-                            9f, if (installed) green else muted, installed
-                        ))
-                        row.addView(action(if (installed) "ПЕРЕУСТАНОВИТЬ $id" else "УСТАНОВИТЬ $id", true) {
-                            installOfficialJavaClient(id, item.optString("url"))
-                        })
-                        results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
-                    }
+                    officialJavaVersionRows = versionRows
+                    renderOfficialJavaVersions("", status, results)
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Не удалось загрузить каталог: ${e.message ?: "ошибка сети"}" }
