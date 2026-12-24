@@ -80,6 +80,71 @@ jobs:
           grep -q 'target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -g0)' third_party/MobileGlues/MobileGlues-cpp/CMakeLists.txt
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify packaged NEXORA JVM/JLI probe exports
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -p "$APK" lib/arm64-v8a/libnexora_window.so > /tmp/libnexora_window.so
+          test -s /tmp/libnexora_window.so
+          readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -p "$APK" lib/arm64-v8a/libmobileglues.so > /tmp/libmobileglues.so
+          test -s /tmp/libmobileglues.so
+          if readelf -S /tmp/libmobileglues.so | grep -Eq 'debug_(info|line|abbrev)'; then
+            echo "::error::MobileGlues debug sections were not stripped."
+            exit 1
+          fi
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ glBindTexture$'
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ eglGetProcAddress$'
+          echo "MobileGlues ARM64 ELF is present, stripped, and retains OpenGL/EGL exports."
+          stat -c "Native library size: %s bytes" /tmp/libmobileglues.so
+      - name: Report APK size
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          BYTES=$(stat -c%s "$APK")
+          echo "APK size: $BYTES bytes"
+          du -h "$APK"
+          if [ "$BYTES" -lt 52428800 ]; then
+            echo "::error::APK is below the required 50 MiB delivery threshold."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-BEDROCK-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+          readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -p "$APK" lib/arm64-v8a/libmobileglues.so > /tmp/libmobileglues.so
+          test -s /tmp/libmobileglues.so
+          if readelf -S /tmp/libmobileglues.so | grep -Eq 'debug_(info|line|abbrev)'; then
+            echo "::error::MobileGlues debug sections were not stripped."
+            exit 1
+          fi
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ glBindTexture$'
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ eglGetProcAddress$'
+          echo "MobileGlues ARM64 ELF is present, stripped, and retains OpenGL/EGL exports."
+          stat -c "Native library size: %s bytes" /tmp/libmobileglues.so
+      - name: Report APK size
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          BYTES=$(stat -c%s "$APK")
+          echo "APK size: $BYTES bytes"
+          du -h "$APK"
+          if [ "$BYTES" -lt 52428800 ]; then
+            echo "::error::APK is below the required 50 MiB delivery threshold."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-BEDROCK-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+          echo "NEXORA isolated JNI_CreateJavaVM and JLI_Launch diagnostic entry points are exported."
       - name: Verify packaged MobileGlues ELF
         run: |
           set -euo pipefail
