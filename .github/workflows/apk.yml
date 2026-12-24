@@ -25,6 +25,15 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Report APK size
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          BYTES=$(stat -c%s "$APK")
+          echo "APK size: $BYTES bytes"
+          du -h "$APK"
+          if [ "$BYTES" -lt 52428800 ]; then
+            echo "::warning::APK is below the 50 MiB delivery threshold; keep it as a build-validation artifact only."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: NEXORA-BEDROCK-debug-apk
