@@ -1911,7 +1911,15 @@ class MainActivity : Activity() {
             else -> { toast("Эта версия Java пока недоступна для автоматической загрузки"); return }
         }
         busy = true
-        toast("Загружаем Java $major для Android ARM64…")
+        val progressDialog = android.app.ProgressDialog(this).apply {
+            setTitle("JAVA $major • ANDROID ARM64")
+            setMessage("Подключаемся к проверенному источнику…")
+            setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+            max = 100
+            progress = 0
+            setCancelable(false)
+            show()
+        }
         Thread {
             var partial: File? = null
             var connection: HttpURLConnection? = null
@@ -1928,7 +1936,7 @@ class MainActivity : Activity() {
                         instanceFollowRedirects = false
                         connectTimeout = 15000
                         readTimeout = 30000
-                        setRequestProperty("User-Agent", "NEXORA-BEDROCK/0.9.1")
+                        setRequestProperty("User-Agent", "NEXORA-BEDROCK/0.9.2")
                     }
                     val code = candidate.responseCode
                     if (code in 300..399) {
@@ -1949,6 +1957,15 @@ class MainActivity : Activity() {
                 partial.delete()
                 val digest = java.security.MessageDigest.getInstance("SHA-256")
                 var downloaded = 0L
+                var lastReported = 0L
+                val expectedBytes = connection!!.contentLengthLong
+                runOnUiThread {
+                    progressDialog.isIndeterminate = expectedBytes <= 0L
+                    progressDialog.setMessage(
+                        if (expectedBytes > 0L) "Загрузка: 0 / ${formatSize(expectedBytes)}"
+                        else "Загрузка Runtime…"
+                    )
+                }
                 connection!!.inputStream.use { input ->
                     partial.outputStream().buffered().use { output ->
                         val buffer = ByteArray(65536)
@@ -1959,8 +1976,28 @@ class MainActivity : Activity() {
                             require(downloaded <= 100L * 1024 * 1024) { "Архив Runtime превышает лимит 100 МБ" }
                             digest.update(buffer, 0, count)
                             output.write(buffer, 0, count)
+                            if (downloaded - lastReported >= 512L * 1024 || downloaded == expectedBytes) {
+                                lastReported = downloaded
+                                val currentBytes = downloaded
+                                val percent = if (expectedBytes > 0L)
+                                    ((currentBytes * 100L) / expectedBytes).toInt().coerceIn(0, 100) else 0
+                                runOnUiThread {
+                                    if (expectedBytes > 0L) {
+                                        progressDialog.isIndeterminate = false
+                                        progressDialog.progress = percent
+                                    }
+                                    progressDialog.setMessage(
+                                        if (expectedBytes > 0L) "Загрузка: ${formatSize(currentBytes)} / ${formatSize(expectedBytes)}"
+                                        else "Загружено: ${formatSize(currentBytes)}"
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+                runOnUiThread {
+                    progressDialog.isIndeterminate = true
+                    progressDialog.setMessage("Проверяем SHA-256 архива…")
                 }
                 val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
                 require(actualHash.equals(release.second, true)) {
@@ -1971,6 +2008,7 @@ class MainActivity : Activity() {
                 partial = null
                 connection?.disconnect()
                 runOnUiThread {
+                    progressDialog.dismiss()
                     busy = false
                     toast("Java $major загружена и проверена. Начинаем установку…")
                     importJavaRuntime(Uri.fromFile(archive))
@@ -1979,6 +2017,7 @@ class MainActivity : Activity() {
                 try { connection?.disconnect() } catch (_: Exception) {}
                 partial?.delete()
                 runOnUiThread {
+                    progressDialog.dismiss()
                     busy = false
                     toast("Не удалось загрузить Java $major: ${e.message ?: "ошибка сети"}")
                 }
