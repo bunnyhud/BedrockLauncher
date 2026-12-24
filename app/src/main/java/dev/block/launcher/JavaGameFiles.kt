@@ -158,14 +158,8 @@ object JavaGameFiles {
         destination.parentFile?.let { check(it.mkdirs() || it.isDirectory) }
         val temporary = File(destination.parentFile, ".${destination.name}.part")
         try {
-            val connection = (parsed.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 30000
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "NEXORA-Launcher/0.9.0")
-            }
+            val connection = openVerifiedConnection(parsed, allowedHosts)
             try {
-                require(connection.responseCode == HttpURLConnection.HTTP_OK) { "Сервер вернул HTTP ${connection.responseCode}" }
                 val finalUrl = URL(connection.url.toString())
                 require(finalUrl.protocol == "https" && finalUrl.host.lowercase(Locale.ROOT) in allowedHosts) {
                     "Перенаправление на недоверенный сервер"
@@ -198,6 +192,33 @@ object JavaGameFiles {
             temporary.delete()
             throw error
         }
+    }
+
+    private fun openVerifiedConnection(address: URL, allowedHosts: Set<String>): HttpURLConnection {
+        var current = address
+        repeat(6) {
+            require(current.protocol == "https" && current.host.lowercase(Locale.ROOT) in allowedHosts) {
+                "Недоверенный адрес или перенаправление"
+            }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 30000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "NEXORA-Launcher/0.9.0")
+            }
+            val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_OK) return connection
+            if (code in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                require(!location.isNullOrBlank()) { "Сервер вернул перенаправление без адреса" }
+                current = URL(current, location)
+            } else {
+                connection.disconnect()
+                error("Сервер вернул HTTP $code")
+            }
+        }
+        error("Слишком много перенаправлений")
     }
 
     private fun sha1(file: File): String {
