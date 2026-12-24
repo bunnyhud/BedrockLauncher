@@ -1285,8 +1285,7 @@ Created by NEXORA BEDROCK").toByteArray())
                     val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
                     val librariesReady = prefs.getBoolean("java_libraries_${version.id}", false)
                     val assetsReady = prefs.getBoolean("java_assets_${version.id}", false)
-                    val indexId = metadata.optJSONObject("assetIndex")?.optString("id").orEmpty()
-                    val indexReady = indexId.isNotBlank() && File(filesDir, "java_versions/${version.id}/assets/indexes/$indexId.json").isFile
+                    val indexReady = JavaGameFiles.isAssetIndexVerified(this, version.id, metadata)
                     val statusText = "Client JAR: ${if (installed != null) "готов" else "не загружен"}" +
                         "\nБиблиотеки: ${if (librariesReady) "загружены" else "не загружены"}" +
                         "\nAsset index: ${if (indexReady) "готов" else "не загружен"}" +
