@@ -1175,6 +1175,10 @@ class MainActivity : Activity() {
             10f, muted
         ))
         body.addView(graphicsPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7); bottomMargin = dp(7) })
+        body.addView(action("▶  ЗАПУСТИТЬ ТЕСТ OPENGL", true) {
+            startActivity(Intent(this, GraphicsTestActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()

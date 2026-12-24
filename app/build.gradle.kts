@@ -6,8 +6,8 @@ android {
         applicationId = "dev.block.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.9.2"
+        versionCode = 13
+        versionName = "0.9.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
