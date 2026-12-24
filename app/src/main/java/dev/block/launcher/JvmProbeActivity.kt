@@ -84,8 +84,14 @@ class JvmProbeActivity : Activity() {
             return
         }
 
-        val javaExecutable = File(runtimeRoot, "bin/java").canonicalFile
-        jliButton.isEnabled = javaExecutable.isFile
+        val javaRelative = intent.getStringExtra("java") ?: "bin/java"
+        val javaExecutable = File(runtimeRoot, javaRelative).canonicalFile
+        if (!javaExecutable.path.startsWith(rootPrefix) || !javaExecutable.isFile) {
+            result.text = "ОШИБКА: исполняемый файл Java не найден внутри Runtime."
+            result.setTextColor(Color.rgb(255, 130, 130))
+            return
+        }
+        jliButton.isEnabled = true
         jliButton.setOnClickListener {
             jliButton.isEnabled = false
             result.text = "Запускается JLI_Launch(java -version)…"
