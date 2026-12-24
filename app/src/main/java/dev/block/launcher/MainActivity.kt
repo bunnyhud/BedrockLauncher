@@ -1076,6 +1076,24 @@ Created by NEXORA BEDROCK").toByteArray())
         slider("Чувствительность мыши / касания", "sensitivity", 1, 200, 100, "%")
         toggle("Инвертировать ось Y", "invert_y", false)
         toggle("Показывать экранные кнопки", "touch_controls", true)
+        panel.addView(text("ПАМЯТЬ И JVM", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        slider("Память Java (RAM)", "memory_mb", 512, 8192, 2048, " МБ")
+        val jvmArgs = EditText(this).apply {
+            hint = "-XX:+UseG1GC -Dfile.encoding=UTF-8"
+            setText(prefs.getString("jvm_args", ""))
+            setTextColor(pale); setHintTextColor(muted); textSize = 11f
+            minLines = 2; maxLines = 4
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        panel.addView(text("ДОПОЛНИТЕЛЬНЫЕ JVM-АРГУМЕНТЫ", 10f, muted, true))
+        panel.addView(jvmArgs, LinearLayout.LayoutParams(-1, dp(70)).apply { topMargin = dp(4) })
+        panel.addView(action("СОХРАНИТЬ JVM-АРГУМЕНТЫ", true) {
+            val args = jvmArgs.text.toString().trim()
+            if (args.length > 2000 || args.contains("\u0000")) toast("Слишком длинные или недопустимые аргументы")
+            else { prefs.edit().putString("jvm_args", args).apply(); toast("Параметры JVM сохранены") }
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
         body.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(action("↶  СБРОСИТЬ НАСТРОЙКИ", true) {
             android.app.AlertDialog.Builder(this).setTitle("Сбросить настройки Java?")
