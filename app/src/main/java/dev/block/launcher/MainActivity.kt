@@ -1171,12 +1171,15 @@ class MainActivity : Activity() {
             10f, if (arm64 && glesVersion >= 0x30000) green else Color.rgb(255, 190, 90)
         ))
         graphicsPanel.addView(text(
-            "Кандидаты движка: MobileGlues для современного OpenGL на GLES 3.x; GL4ES — для старого OpenGL 2.1. Это диагностика устройства, сами графические backend ещё подключаются.",
+            "MobileGlues ARM64 уже собран из исходников и включён в APK. Следующий тест отдельно загрузит native-модуль в изолированном Android-процессе. GLFW/LWJGL и игровой surface bridge ещё не подключены.",
             10f, muted
         ))
         body.addView(graphicsPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7); bottomMargin = dp(7) })
         body.addView(action("▶  ЗАПУСТИТЬ ТЕСТ OPENGL", true) {
             startActivity(Intent(this, GraphicsTestActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        body.addView(action("⚙  ПРОВЕРИТЬ MOBILEGLUES NATIVE", false) {
+            startActivity(Intent(this, MobileGluesProbeActivity::class.java))
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
 
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))

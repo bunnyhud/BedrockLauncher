@@ -11,6 +11,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Nexora">
         <activity
+            android:name=".MobileGluesProbeActivity"
+            android:process=":mobileglues_probe"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Nexora" />
+        <activity
             android:name=".GraphicsTestActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="landscape"
