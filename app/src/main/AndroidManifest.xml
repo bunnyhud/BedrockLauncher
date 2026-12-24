@@ -11,6 +11,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Nexora">
         <activity
+            android:name=".JvmProbeActivity"
+            android:process=":jvm_probe"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Nexora" />
+        <activity
             android:name=".MobileGluesProbeActivity"
             android:process=":mobileglues_probe"
             android:exported="false"
