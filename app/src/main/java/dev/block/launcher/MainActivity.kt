@@ -1786,18 +1786,29 @@ class MainActivity : Activity() {
                     it.isFile && it.name == "libjvm.so" &&
                         (it.parentFile?.name == "server" || it.parentFile?.parentFile?.name == "aarch64")
                 } ?: error("В архиве не найден libjvm.so Android Runtime")
-                val header = ByteArray(20)
-                jvm.inputStream().use { input ->
-                    require(input.read(header) == header.size) { "Повреждён libjvm.so" }
+                fun requireArm64Elf(library: File) {
+                    val header = ByteArray(20)
+                    library.inputStream().use { input ->
+                        require(input.read(header) == header.size) { "Повреждена ${library.name}" }
+                    }
+                    require(header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
+                        header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()) {
+                        "${library.name} не является ELF-библиотекой"
+                    }
+                    val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+                    require(header[4] == 2.toByte() && machine == 183) {
+                        "Нужна 64-битная ARM64 библиотека: ${library.name}"
+                    }
                 }
-                require(header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
-                    header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()) {
-                    "libjvm.so не является ELF-библиотекой"
+                requireArm64Elf(jvm)
+                // JLI is the native launcher interface used to enter the JVM in-process.
+                val jli = runtimeDir.walkTopDown().firstOrNull {
+                    it.isFile && it.name == "libjli.so"
+                } ?: error("В Android Runtime не найдена libjli.so — запуск JVM через JNI невозможен")
+                require(jli.canonicalPath.startsWith(runtimeDir.canonicalPath + File.separator)) {
+                    "libjli.so находится вне каталога Runtime"
                 }
-                val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
-                require(header[4] == 2.toByte() && machine == 183) {
-                    "Нужен 64-битный ARM64 runtime (aarch64), найден другой формат/процессор"
-                }
+                requireArm64Elf(jli)
                 val javaBin = runtimeDir.walkTopDown().firstOrNull { it.isFile && it.name == "java" && it.parentFile?.name == "bin" }
                     ?: error("В архиве не найден исполняемый файл bin/java")
                 require(javaBin.setExecutable(true, true) || javaBin.canExecute()) {
@@ -1809,6 +1820,7 @@ class MainActivity : Activity() {
                 File(runtimeDir, "runtime.properties").writeText(
                     "architecture=aarch64\njavaVersion=$javaVersion\n" +
                     "libjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
+                    "libjli=${jli.relativeTo(runtimeDir).invariantSeparatorsPath}\\n" +
                     "java=${javaBin.relativeTo(runtimeDir).invariantSeparatorsPath}\n"
                 )
                 runOnUiThread {
