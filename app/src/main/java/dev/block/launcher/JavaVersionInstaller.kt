@@ -124,12 +124,7 @@ internal object JavaVersionInstaller {
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, target.name + ".part")
         temp.delete()
-        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15000
-            readTimeout = 60000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
-        }
+        val connection = openTrustedConnection(address)
         try {
             require(connection.responseCode in 200..299) {
                 "Download failed: HTTP " + connection.responseCode
@@ -174,6 +169,35 @@ internal object JavaVersionInstaller {
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, true)
+    }
+
+    /**
+     * Follow redirects manually and re-check every destination against the Mojang/
+     * Maven host allowlist. This prevents a trusted download URL redirecting elsewhere.
+     */
+    private fun openTrustedConnection(address: String): HttpURLConnection {
+        var current = URL(address)
+        repeat(6) { hop ->
+            require(isTrustedUrl(current.toString())) { "Untrusted download redirect host" }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 60000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
+            }
+            val code = connection.responseCode
+            if (code in 200..299) return connection
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                require(!location.isNullOrBlank() && hop < 5) { "Too many or invalid download redirects" }
+                current = URL(current, location)
+            } else {
+                connection.disconnect()
+                error("Download failed: HTTP $code")
+            }
+        }
+        error("Too many download redirects")
     }
 
     private fun isTrustedUrl(value: String): Boolean {
