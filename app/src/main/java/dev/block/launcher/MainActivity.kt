@@ -1439,8 +1439,9 @@ class MainActivity : Activity() {
                 val safeName = displayName.substringBeforeLast('.', displayName)
                     .replace(Regex("[^A-Za-z0-9._-]"), "_").take(50).ifBlank { "runtime" }
                 val root = File(filesDir, "java_runtimes").apply { mkdirs() }
-                destination = File(root, safeName + "_" + System.currentTimeMillis())
-                require(destination.mkdirs()) { "Не удалось создать папку runtime" }
+                val runtimeDir = File(root, safeName + "_" + System.currentTimeMillis())
+                destination = runtimeDir
+                require(runtimeDir.mkdirs()) { "Не удалось создать папку runtime" }
                 var total = 0L
                 var entries = 0
                 contentResolver.openInputStream(uri).use { raw ->
@@ -1455,8 +1456,8 @@ class MainActivity : Activity() {
                                 normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
                                 "Небезопасный путь в ZIP"
                             }
-                            val out = File(destination, normalized).canonicalFile
-                            require(out.path.startsWith(destination.canonicalPath + File.separator)) {
+                            val out = File(runtimeDir, normalized).canonicalFile
+                            require(out.path.startsWith(runtimeDir.canonicalPath + File.separator)) {
                                 "Путь выходит за пределы runtime"
                             }
                             if (entry.isDirectory) out.mkdirs() else {
@@ -1476,7 +1477,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val jvm = destination.walkTopDown().firstOrNull {
+                val jvm = runtimeDir.walkTopDown().firstOrNull {
                     it.isFile && it.name == "libjvm.so" &&
                         (it.parentFile?.name == "server" || it.parentFile?.parentFile?.name == "aarch64")
                 } ?: error("В архиве не найден libjvm.so Android Runtime")
@@ -1492,15 +1493,15 @@ class MainActivity : Activity() {
                 require(header[4] == 2.toByte() && machine == 183) {
                     "Нужен 64-битный ARM64 runtime (aarch64), найден другой формат/процессор"
                 }
-                val javaBin = destination.walkTopDown().firstOrNull { it.isFile && it.name == "java" && it.parentFile?.name == "bin" }
+                val javaBin = runtimeDir.walkTopDown().firstOrNull { it.isFile && it.name == "java" && it.parentFile?.name == "bin" }
                 javaBin?.setExecutable(true, true)
-                File(destination, "runtime.properties").writeText(
-                    "architecture=aarch64\nlibjvm=${jvm.relativeTo(destination).invariantSeparatorsPath}\n" +
-                    "java=${javaBin?.relativeTo(destination)?.invariantSeparatorsPath ?: "not-found"}\n"
+                File(runtimeDir, "runtime.properties").writeText(
+                    "architecture=aarch64\nlibjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
+                    "java=${javaBin?.relativeTo(runtimeDir)?.invariantSeparatorsPath ?: "not-found"}\n"
                 )
                 runOnUiThread {
                     busy = false
-                    toast("Android ARM64 Runtime импортирован и проверен: ${destination.name}")
+                    toast("Android ARM64 Runtime импортирован и проверен: ${runtimeDir.name}")
                     render()
                 }
             } catch (e: Exception) {
