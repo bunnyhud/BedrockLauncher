@@ -173,7 +173,7 @@ internal object JavaVersionInstaller {
     }
 
     private fun safePath(value: String): String? {
-        val path = value.replace('\\\\', '/')
+        val path = value.replace('\\', '/')
         if (path.isBlank() || path.startsWith('/') ||
             path.split('/').any { it.isBlank() || it == "." || it == ".." }) return null
         return path
