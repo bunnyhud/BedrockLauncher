@@ -1282,9 +1282,24 @@ Created by NEXORA BEDROCK").toByteArray())
                     if (tab != "JAVA") return@runOnUiThread
                     val details = "Тип: ${version.type.uppercase()}\nДата: ${version.releaseTime}\nБиблиотек: $libraries\nAsset index: $assets\nРазмер client.jar: ${if (size > 0) "%.1f МБ".format(size / 1048576.0) else "не указан"}\n\nВерсия сохранена как выбранная."
                     val installed = JavaGameFiles.installedClient(this, version.id)
+                    val prefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+                    val librariesReady = prefs.getBoolean("java_libraries_${version.id}", false)
+                    val assetsReady = prefs.getBoolean("java_assets_${version.id}", false)
+                    val indexId = metadata.optJSONObject("assetIndex")?.optString("id").orEmpty()
+                    val indexReady = indexId.isNotBlank() && File(filesDir, "java_versions/${version.id}/assets/indexes/$indexId.json").isFile
+                    val nextAction = when {
+                        installed == null -> "СКАЧАТЬ CLIENT.JAR"
+                        !librariesReady -> "СКАЧАТЬ БИБЛИОТЕКИ"
+                        !indexReady -> "СКАЧАТЬ ASSET INDEX"
+                        !assetsReady -> "СКАЧАТЬ ASSETS"
+                        else -> "ФАЙЛЫ ЗАГРУЖЕНЫ"
+                    }
                     val dialog = android.app.AlertDialog.Builder(this)
                         .setTitle("Minecraft Java ${version.id}")
-                        .setMessage(details + if (installed != null) "\n\nClient JAR уже загружен и проверен." else "\n\nClient JAR ещё не загружен.")
+                        .setMessage(details + "\n\nClient JAR: " + if (installed != null) "готов" else "не загружен" +
+                            "\nБиблиотеки: " + if (librariesReady) "загружены" else "не загружены" +
+                            "\nAsset index: " + if (indexReady) "готов" else "не загружен" +
+                            "\nAssets: " + if (assetsReady) "загружены" else "не загружены")
                         .setNegativeButton("Закрыть", null)
                         .setNeutralButton("Копировать URL") { _, _ ->
                             if (clientUrl.startsWith("https://")) {
@@ -1293,21 +1308,41 @@ Created by NEXORA BEDROCK").toByteArray())
                                 toast("URL скопирован")
                             } else toast("Ссылка client.jar отсутствует")
                         }
-                        .setPositiveButton(if (installed != null) "СКАЧАНО" else "СКАЧАТЬ CLIENT.JAR", null)
+                        .setPositiveButton(nextAction, null)
                         .create()
                     dialog.setOnShowListener {
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).apply {
-                            isEnabled = installed == null
+                            isEnabled = nextAction != "ФАЙЛЫ ЗАГРУЖЕНЫ"
                             setOnClickListener {
                                 isEnabled = false
                                 text = "ЗАГРУЗКА…"
-                                toast("Загружаем Minecraft ${version.id}…")
+                                toast("Загружаем файлы Minecraft ${version.id}…")
                                 Thread {
                                     try {
-                                        val file = JavaGameFiles.downloadClient(this@MainActivity, version.id, metadata)
+                                        val result = when {
+                                            installed == null -> {
+                                                val file = JavaGameFiles.downloadClient(this@MainActivity, version.id, metadata)
+                                                "Client JAR готов: ${file.length() / 1048576} МБ"
+                                            }
+                                            !librariesReady -> {
+                                                val summary = JavaGameFiles.downloadLibraries(this@MainActivity, version.id, metadata)
+                                                prefs.edit().putBoolean("java_libraries_${version.id}", true).apply()
+                                                "Библиотеки: ${summary.downloaded} скачано, ${summary.skipped} уже проверено"
+                                            }
+                                            !indexReady -> {
+                                                val file = JavaGameFiles.downloadAssetIndex(this@MainActivity, version.id, metadata)
+                                                "Asset index загружен: ${file.length() / 1024} КБ"
+                                            }
+                                            !assetsReady -> {
+                                                val summary = JavaGameFiles.downloadAssets(this@MainActivity, version.id, metadata)
+                                                prefs.edit().putBoolean("java_assets_${version.id}", true).apply()
+                                                "Assets: ${summary.downloaded} скачано, ${summary.skipped} уже проверено"
+                                            }
+                                            else -> "Файлы уже загружены"
+                                        }
                                         runOnUiThread {
                                             if (!isFinishing) {
-                                                toast("Client JAR загружен и проверен: ${file.length() / 1048576} МБ")
+                                                toast(result)
                                                 dialog.dismiss()
                                                 inspectOfficialJavaVersion(version)
                                             }
