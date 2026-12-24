@@ -1,7 +1,9 @@
 package dev.block.launcher
 
 import android.app.Activity
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -9,18 +11,26 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.util.Locale
 
 /**
- * Verifies Android's native Surface lifecycle independently from the game renderer.
- * This is a prerequisite test for the future JNI/GLFW window bridge, not a Minecraft renderer.
+ * Exercises Android Surface creation, buffer posting, resize and touch input.
+ * This is a platform smoke test, not a GLFW bridge or Minecraft renderer.
  */
 class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
-    private var surfaceReady = false
-    private var width = 0
-    private var height = 0
-    private var generation = 0
-    private var touchCount = 0
+    private lateinit var gameSurface: SurfaceView
+    @Volatile private var surfaceReady = false
+    @Volatile private var width = 0
+    @Volatile private var height = 0
+    @Volatile private var generation = 0
+    @Volatile private var touchCount = 0
+    @Volatile private var frameCount = 0
+    @Volatile private var lastPost = "not attempted"
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(77, 166, 255)
+        textSize = 42f
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,19 +56,23 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             text = "Ожидаем создание Android Surface…"
             setPadding(8, 12, 8, 12)
         }
-        val gameSurface = SurfaceView(this).apply {
+        gameSurface = SurfaceView(this).apply {
             setBackgroundColor(Color.rgb(12, 31, 48))
             holder.addCallback(this@AndroidGameSurfaceTestActivity)
             setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_DOWN) {
-                    touchCount++
-                    updateStatus("Touch input received")
+                if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+                    event.actionMasked == MotionEvent.ACTION_MOVE ||
+                    event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+                        event.actionMasked == MotionEvent.ACTION_UP) touchCount++
+                    drawTestFrame("Touch: ${event.x.toInt()}, ${event.y.toInt()}")
+                    updateStatus("Touch input: ${MotionEvent.actionToString(event.actionMasked)}")
                 }
                 true
             }
         }
         val footer = TextView(this).apply {
-            text = "ТЕСТ ОКНА • Коснись области выше • НАЗАД — выход"
+            text = "BUFFER QUEUE TEST • Коснись области выше • НАЗАД — выход"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(150, 190, 220))
@@ -75,6 +89,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = holder.surface.isValid
         generation++
+        drawTestFrame("Surface created")
         updateStatus("Surface created")
     }
 
@@ -82,26 +97,68 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         this.width = width
         this.height = height
         surfaceReady = holder.surface.isValid
-        updateStatus("Surface changed")
+        drawTestFrame("Surface resized")
+        updateStatus("Surface changed (format=$format)")
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
         width = 0
         height = 0
+        lastPost = "surface destroyed"
         updateStatus("Surface destroyed")
+    }
+
+    private fun drawTestFrame(message: String) {
+        val holder = gameSurface.holder
+        if (!surfaceReady || !holder.surface.isValid) {
+            lastPost = "skipped: invalid surface"
+            return
+        }
+        var canvas: Canvas? = null
+        try {
+            canvas = holder.lockCanvas()
+            if (canvas == null) {
+                lastPost = "lockCanvas returned null"
+                return
+            }
+            canvas.drawColor(Color.rgb(8, 25, 40))
+            paint.textSize = (width.coerceAtMost(height).coerceAtLeast(1) / 18f).coerceIn(18f, 48f)
+            canvas.drawText("NEXORA SURFACE OK", 28f, 68f, paint)
+            paint.textSize = 20f
+            canvas.drawText(message, 28f, 108f, paint)
+            frameCount++
+            lastPost = "posted frame #$frameCount"
+        } catch (error: Exception) {
+            lastPost = "draw failed: ${error.javaClass.simpleName}: ${error.message}"
+        } finally {
+            if (canvas != null) {
+                try {
+                    holder.unlockCanvasAndPost(canvas)
+                } catch (error: Exception) {
+                    lastPost = "post failed: ${error.javaClass.simpleName}: ${error.message}"
+                }
+            }
+        }
     }
 
     private fun updateStatus(event: String) {
         if (!::status.isInitialized) return
-        status.text = buildString {
+        val report = buildString {
             appendLine(event)
             appendLine("State: ${if (surfaceReady) "READY" else "WAITING"}")
-            appendLine("Valid: ${surfaceReady}")
+            appendLine("Valid: $surfaceReady")
             appendLine("Size: ${width} × ${height}")
-            appendLine("Surface generation: ${generation}")
-            append("Touch events: ${touchCount}")
+            appendLine("Surface generation: $generation")
+            appendLine("Frames posted: $frameCount")
+            appendLine("Last buffer: $lastPost")
+            append("Touch taps: $touchCount")
         }
-        status.setTextColor(if (surfaceReady) Color.rgb(110, 230, 160) else Color.rgb(255, 190, 110))
+        runOnUiThread {
+            if (!isFinishing && ::status.isInitialized) {
+                status.text = report
+                status.setTextColor(if (surfaceReady) Color.rgb(110, 230, 160) else Color.rgb(255, 190, 110))
+            }
+        }
     }
 }
