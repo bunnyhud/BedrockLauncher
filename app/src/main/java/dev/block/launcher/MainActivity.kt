@@ -1459,7 +1459,9 @@ class MainActivity : Activity() {
                 fun extractEntry(entryName: String, isDirectory: Boolean, input: java.io.InputStream) {
                     entries++
                     require(entries <= 20000) { "В архиве слишком много файлов" }
-                    val normalized = entryName.replace('\\', '/').trimEnd('/')
+                    var normalized = entryName.replace('\\', '/').trimEnd('/')
+                    while (normalized.startsWith("./")) normalized = normalized.substring(2)
+                    if (normalized == "." && isDirectory) return
                     require(normalized.isNotBlank() && !normalized.startsWith('/') &&
                         normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
                         "Небезопасный путь в архиве"
