@@ -12,6 +12,9 @@ import java.security.MessageDigest
  * LWJGL/graphics backend is selected.
  */
 internal object JavaVersionInstaller {
+    private const val MAX_INSTALL_BYTES = 12L * 1024 * 1024 * 1024
+    private const val MAX_LIBRARY_COUNT = 5000
+
     data class Result(
         val clientBytes: Long,
         val libraryCount: Int,
@@ -35,6 +38,7 @@ internal object JavaVersionInstaller {
         val clientFile = File(versionDir, "client.jar")
         val clientBytes = fetchVerified(client, clientFile, 350L * 1024 * 1024)
         var totalBytes = clientBytes
+        require(totalBytes <= MAX_INSTALL_BYTES) { "Install exceeds 12 GiB safety limit" }
 
         // Mojang distributes the Log4j configuration separately from the client JAR.
         // Keep it beside this version so the launch plan can resolve ${path} exactly.
@@ -43,6 +47,7 @@ internal object JavaVersionInstaller {
             require(loggingId.isNotBlank()) { "Logging configuration ID is missing" }
             val loggingFile = File(versionDir, "log_configs/$loggingId")
             totalBytes += fetchVerified(logging, loggingFile, 8L * 1024 * 1024)
+            require(totalBytes <= MAX_INSTALL_BYTES) { "Install exceeds 12 GiB safety limit" }
         }
 
         val librariesDir = File(versionDir, "libraries").apply { mkdirs() }
@@ -61,15 +66,18 @@ internal object JavaVersionInstaller {
                 val bytes = fetchVerified(artifact, target, 350L * 1024 * 1024)
                 totalBytes += bytes
                 libraryCount++
+                require(libraryCount <= MAX_LIBRARY_COUNT) { "Mojang manifest contains too many libraries" }
+                require(totalBytes <= MAX_INSTALL_BYTES) { "Install exceeds 12 GiB safety limit" }
             }
         }
 
         var assetCount = 0
         val assetIndex = metadata.optJSONObject("assetIndex")
         if (assetIndex != null) {
-            val indexFile = File(versionDir, "assets/indexes/" +
-                safeFileName(metadata.optString("assets", "unknown")) + ".json")
-            fetchVerified(assetIndex, indexFile, 32L * 1024 * 1024)
+            val indexId = safeFileName(assetIndex.optString("id", metadata.optString("assets", "unknown")))
+            val indexFile = File(versionDir, "assets/indexes/$indexId.json")
+            totalBytes += fetchVerified(assetIndex, indexFile, 32L * 1024 * 1024)
+            require(totalBytes <= MAX_INSTALL_BYTES) { "Install exceeds 12 GiB safety limit" }
             val index = JSONObject(indexFile.readText())
             val objects = index.optJSONObject("objects") ?: JSONObject()
             val iterator = objects.keys()
@@ -89,10 +97,10 @@ internal object JavaVersionInstaller {
                     val size = item.optLong("size", -1L)
                     val bytes = fetchUrlVerified(url, target, hash, size, 64L * 1024 * 1024)
                     totalBytes += bytes
+                    require(totalBytes <= MAX_INSTALL_BYTES) { "Install exceeds 12 GiB safety limit" }
                 }
                 assetCount++
                 require(assetCount <= 150000) { "Asset index contains too many objects" }
-                require(totalBytes <= 12L * 1024 * 1024 * 1024) { "Install exceeds 12 GiB safety limit" }
             }
         }
 
