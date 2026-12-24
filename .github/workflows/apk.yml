@@ -35,6 +35,11 @@ jobs:
           echo "8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe  app/src/main/assets/runtimes/jre21-android-arm64.tar.xz" | sha256sum --check
           curl --fail --location --retry 3 --output app/src/main/assets/runtimes/jre25-android-arm64.tar.xz https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download/jre25-android-arm64.tar.xz
           echo "d3eb7afe2240c26728a1bb440502c5f18ac3883e932d202dd7f0c9bcbbce4c37  app/src/main/assets/runtimes/jre25-android-arm64.tar.xz" | sha256sum --check
+      - name: Strip MobileGlues native debug information
+        run: |
+          set -euo pipefail
+          git -C third_party/MobileGlues apply "$GITHUB_WORKSPACE/patches/mobileglues-strip-debug.patch"
+          grep -q 'target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -g0)' third_party/MobileGlues/MobileGlues-cpp/CMakeLists.txt
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Report APK size

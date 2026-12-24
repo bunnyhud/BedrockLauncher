@@ -1,0 +1,17 @@
+diff --git a/MobileGlues-cpp/CMakeLists.txt b/MobileGlues-cpp/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/MobileGlues-cpp/CMakeLists.txt
++++ b/MobileGlues-cpp/CMakeLists.txt
+@@ -150,6 +150,11 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
+     config/stats.cpp
+ )
+ 
++if (NOT MSVC)
++    # Keep exported GL entry points but omit bulky native debug information.
++    target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -g0)
++    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -Wl,--strip-debug)
++endif()
++
+ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+     ./includes
+     ./3rdparty/xxhash)
