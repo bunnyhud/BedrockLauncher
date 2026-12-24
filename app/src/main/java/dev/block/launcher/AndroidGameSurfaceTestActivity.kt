@@ -22,6 +22,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var gameSurface: SurfaceView
     private var nativeBridge: AndroidNativeWindowBridge? = null
     @Volatile private var nativeWindowState = "not initialized"
+    @Volatile private var eglState = "not tested"
     @Volatile private var surfaceReady = false
     @Volatile private var width = 0
     @Volatile private var height = 0
@@ -120,6 +121,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     override fun onDestroy() {
         try { nativeBridge?.nativeRelease() } catch (_: Throwable) { }
         nativeWindowState = "released on activity destroy"
+        eglState = "activity destroyed"
         super.onDestroy()
     }
 
@@ -129,10 +131,15 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             if (bridge.nativeAcquire(holder.surface)) {
                 "ANativeWindow ${bridge.nativeWidth()} × ${bridge.nativeHeight()}"
             } else "ANativeWindow acquisition failed"
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             "JNI error: ${error.javaClass.simpleName}: ${error.message}"
         }
-        updateStatus("Native window updated")
+        eglState = try {
+            bridge.nativeEglSmokeTest(holder.surface)
+        } catch (error: Throwable) {
+            "EGL JNI error: ${error.javaClass.simpleName}: ${error.message}"
+        }
+        updateStatus("Native window / EGL test completed")
     }
 
     private fun drawTestFrame(message: String) {
@@ -177,6 +184,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             appendLine("Size: ${width} × ${height}")
             appendLine("Surface generation: $generation")
             appendLine("Native bridge: $nativeWindowState")
+            appendLine("EGL smoke test: $eglState")
             appendLine("Frames posted: $frameCount")
             appendLine("Last buffer: $lastPost")
             append("Touch taps: $touchCount")
