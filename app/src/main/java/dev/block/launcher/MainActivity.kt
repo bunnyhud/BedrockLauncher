@@ -1385,8 +1385,21 @@ class MainActivity : Activity() {
     }
     private fun launchGame() {
         val intent = packageManager.getLaunchIntentForPackage(game)
-        if (intent == null) toast("Сначала установи Minecraft Bedrock.")
-        else try { startActivity(intent) } catch (_: Exception) { toast("Не удалось открыть Minecraft.") }
+        if (intent == null) {
+            toast("Minecraft Bedrock не установлен. Открываю официальный магазин.")
+            openMinecraftStore()
+            return
+        }
+        try {
+            startActivity(intent)
+            val prefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
+            prefs.edit()
+                .putLong("last_launch", System.currentTimeMillis())
+                .putInt("launch_count", prefs.getInt("launch_count", 0) + 1)
+                .apply()
+        } catch (_: Exception) {
+            toast("Не удалось открыть Minecraft. Проверь разрешения и состояние приложения.")
+        }
     }
     private fun version(): String? = try { packageManager.getPackageInfo(game, 0).versionName } catch (_: Exception) { null }
     private fun formatSize(bytes: Long): String = if (bytes < 1024) "$bytes Б" else String.format("%.1f МБ", bytes / 1024f / 1024f)
