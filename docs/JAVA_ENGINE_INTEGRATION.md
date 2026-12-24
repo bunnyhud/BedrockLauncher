@@ -24,6 +24,26 @@ NEXORA's repository is already distributed under GPL-3.0. Any code derived from 
 
 No FCL APK binaries or proprietary signing material are copied by this integration plan. The uploaded FCL APK is used only as a reference for feature and asset inventory.
 
+## Implemented in this branch
+
+- Added an app-private Android JRE import manager for `.tar.xz` archives.
+- The importer reads OpenJDK `release` metadata, checks the runtime CPU architecture against the device ABI, requires `release` and `bin/java`, and extracts into `files/java_runtimes`.
+- Extraction rejects absolute paths and traversal, checks relative symlink targets remain inside the runtime directory, and enforces a 1 GiB unpacked-size ceiling.
+- Added a Java tab panel to import and list installed runtimes.
+- Added Commons Compress and XZ support, and enabled pull-request APK builds in GitHub Actions.
+
+This is a runtime-management foundation only; it does not yet execute the imported JVM or launch Minecraft.
+
+## Upstream references reviewed
+
+- FCL source: https://github.com/FCL-Team/FoldCraftLauncher
+- FCL architecture: https://fcl-team.github.io/en/docs/dev/overview
+- Android JVM backend: https://github.com/AngelAuraMC/Amethyst-Android
+- Android OpenJDK build project: https://github.com/FCL-Team/Android-OpenJDK-Build
+- LWJGL Android adaptations: https://github.com/FCL-Team/lwjgl3
+
+FCL documents HMCL-derived launcher logic, Amethyst-Android for JVM startup/rendering, Android OpenJDK runtimes, and LWJGL/native modules as separate required pieces. NEXORA has not copied or linked these upstream modules into its application yet.
+
 ## Integration phases
 
 1. **Foundation and provenance**
@@ -32,9 +52,10 @@ No FCL APK binaries or proprietary signing material are copied by this integrati
    - Identify the smallest source/module boundary that can be built and tested independently.
 
 2. **Runtime and native backend**
-   - Integrate the Android JVM startup/backend and its JNI bridge.
-   - Build for ARM64 first; keep ABI-specific native libraries out of other ABI packages.
-   - Install a compatible Java runtime into app-private storage and verify its archive/hash before use.
+   - [x] Import a compatible Android JRE archive into app-private storage and verify its metadata/ABI.
+   - [ ] Integrate the Android JVM startup/backend and its JNI bridge.
+   - [ ] Build for ARM64 first; keep ABI-specific native libraries out of other ABI packages.
+   - [ ] Add archive checksum/signature verification against trusted release metadata.
    - Do not bundle all Java versions or all ABIs in the first mobile APK.
 
 3. **Minecraft version pipeline**
@@ -56,7 +77,7 @@ No FCL APK binaries or proprietary signing material are copied by this integrati
 
 ## Current limitations
 
-The current NEXORA app has Java Modrinth browsing and local profile/archive management, but it does not yet include a JVM launcher backend, bundled/downloadable Java runtime manager, Minecraft Java library resolver, or working Java launch flow. These are required before the Java tab can honestly be described as playable.
+The current NEXORA app has Java Modrinth browsing, local profile/archive management, and an Android JRE archive importer. It does not yet include a JVM launcher backend, Minecraft Java library resolver, account/session launch pipeline, or working Java launch flow. These are required before the Java tab can honestly be described as playable.
 
 ## Size policy
 
