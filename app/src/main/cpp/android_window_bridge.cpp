@@ -6,6 +6,7 @@
 #include <GLES2/gl2.h>
 #include <mutex>
 #include <cstdio>
+#include <cstring>
 #include <dlfcn.h>
 #include <string>
 
