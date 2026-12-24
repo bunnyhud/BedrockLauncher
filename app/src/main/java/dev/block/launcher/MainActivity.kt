@@ -1134,7 +1134,21 @@ Created by NEXORA BEDROCK").toByteArray())
             runtimePanel.addView(text("Пока нет установленной Java-среды.", 10f, muted))
         } else {
             runtimes.forEach { runtime ->
-                runtimePanel.addView(text("Java ${runtime.version} • ${runtime.architecture}", 11f, pale, true))
+                val row = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(text("Java ${runtime.version} • ${runtime.architecture}", 11f, pale, true),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(action("УДАЛИТЬ") {
+                    android.app.AlertDialog.Builder(this).setTitle("Удалить Java Runtime?")
+                        .setMessage("Java ${runtime.version} • ${runtime.architecture}")
+                        .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
+                            try {
+                                JavaRuntimeManager.remove(this, runtime.directory.name)
+                                toast("Runtime удалён")
+                                render()
+                            } catch (e: Exception) { toast("Ошибка удаления: ${e.message}") }
+                        }.show()
+                })
+                runtimePanel.addView(row)
             }
         }
         body.addView(runtimePanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
