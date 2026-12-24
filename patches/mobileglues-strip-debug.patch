@@ -2,7 +2,7 @@ diff --git a/MobileGlues-cpp/CMakeLists.txt b/MobileGlues-cpp/CMakeLists.txt
 index 0000000..0000000 100644
 --- a/MobileGlues-cpp/CMakeLists.txt
 +++ b/MobileGlues-cpp/CMakeLists.txt
-@@ -150,6 +150,11 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
+@@ -129,6 +129,11 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
      config/stats.cpp
  )
  
