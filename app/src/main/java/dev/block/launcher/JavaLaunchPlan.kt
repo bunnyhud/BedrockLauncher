@@ -79,6 +79,16 @@ internal object JavaLaunchPlan {
             ?: manifest.optString("assets", "legacy")
         val assetsDirectory = File(versionDir, "assets")
         val nativesDirectory = File(versionDir, "natives")
+        val loggingFileId = manifest.optJSONObject("logging")?.optJSONObject("client")
+            ?.optJSONObject("file")?.optString("id").orEmpty()
+        require(loggingFileId.isBlank() || loggingFileId.matches(Regex("[A-Za-z0-9._-]{1,160}"))) {
+            "Invalid Mojang logging configuration filename"
+        }
+        val loggingConfig = loggingFileId.takeIf { it.isNotBlank() }
+            ?.let { File(versionDir, "log_configs/$it") }
+        require(loggingConfig == null || loggingConfig.isFile) {
+            "Mojang logging configuration is missing; reinstall this version"
+        }
         val substitutions = mapOf(
             "\${natives_directory}" to nativesDirectory.absolutePath,
             "\${launcher_name}" to "NEXORA",
@@ -91,6 +101,7 @@ internal object JavaLaunchPlan {
             "\${assets_index_name}" to assetIndex,
             "\${version_name}" to versionId,
             "\${version_type}" to manifest.optString("type", "release"),
+            "\${path}" to (loggingConfig?.absolutePath ?: ""),
             "\${auth_player_name}" to "Player",
             "\${auth_uuid}" to "00000000-0000-0000-0000-000000000000",
             "\${auth_access_token}" to "0",
