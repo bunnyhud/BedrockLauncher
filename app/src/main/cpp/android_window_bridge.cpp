@@ -235,6 +235,17 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJvm(
     }
 
     dlerror();
+    void* jliLaunch = dlsym(jliHandle, "JLI_Launch");
+    const char* jliSymbolError = dlerror();
+    if (jliLaunch == nullptr || jliSymbolError != nullptr) {
+        char message[768];
+        std::snprintf(message, sizeof(message), "JVM: libjli.so loaded but JLI_Launch lookup failed: %s",
+                      jliSymbolError ? jliSymbolError : "symbol address is null");
+        dlclose(jliHandle);
+        return toJavaString(env, message);
+    }
+
+    dlerror();
     void* jvmHandle = dlopen(jvm.c_str(), RTLD_NOW | RTLD_GLOBAL);
     if (jvmHandle == nullptr) {
         const char* error = dlerror();
@@ -252,7 +263,7 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJvm(
     char message[512];
     if (found) {
         std::snprintf(message, sizeof(message),
-                      "JVM: libjli.so and libjvm.so loaded; JNI_CreateJavaVM export found (VM not started)");
+                      "JVM: libjli.so/JLI_Launch and libjvm.so/JNI_CreateJavaVM verified (VM not started)");
     } else {
         std::snprintf(message, sizeof(message), "JVM: JNI_CreateJavaVM lookup failed: %s",
                       symbolError ? symbolError : "symbol address is null");
