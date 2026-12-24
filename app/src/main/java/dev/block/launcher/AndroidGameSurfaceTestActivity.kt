@@ -20,6 +20,8 @@ import java.util.Locale
 class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
     private lateinit var gameSurface: SurfaceView
+    private var nativeBridge: AndroidNativeWindowBridge? = null
+    @Volatile private var nativeWindowState = "not initialized"
     @Volatile private var surfaceReady = false
     @Volatile private var width = 0
     @Volatile private var height = 0
@@ -36,6 +38,8 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(7, 16, 28)
         window.navigationBarColor = Color.rgb(7, 16, 28)
+        nativeBridge = try { AndroidNativeWindowBridge().also { nativeWindowState = "JNI bridge loaded" } }
+        catch (error: UnsatisfiedLinkError) { nativeWindowState = "JNI unavailable: ${error.message}"; null }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -89,6 +93,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = holder.surface.isValid
         generation++
+        acquireNativeWindow(holder)
         drawTestFrame("Surface created")
         updateStatus("Surface created")
     }
@@ -97,6 +102,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         this.width = width
         this.height = height
         surfaceReady = holder.surface.isValid
+        acquireNativeWindow(holder)
         drawTestFrame("Surface resized")
         updateStatus("Surface changed (format=$format)")
     }
@@ -105,8 +111,22 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         surfaceReady = false
         width = 0
         height = 0
+        nativeBridge?.nativeRelease()
+        nativeWindowState = "released"
         lastPost = "surface destroyed"
         updateStatus("Surface destroyed")
+    }
+
+    private fun acquireNativeWindow(holder: SurfaceHolder) {
+        val bridge = nativeBridge ?: return
+        nativeWindowState = try {
+            if (bridge.nativeAcquire(holder.surface)) {
+                "ANativeWindow ${bridge.nativeWidth()} × ${bridge.nativeHeight()}"
+            } else "ANativeWindow acquisition failed"
+        } catch (error: Exception) {
+            "JNI error: ${error.javaClass.simpleName}: ${error.message}"
+        }
+        updateStatus("Native window updated")
     }
 
     private fun drawTestFrame(message: String) {
@@ -150,6 +170,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             appendLine("Valid: $surfaceReady")
             appendLine("Size: ${width} × ${height}")
             appendLine("Surface generation: $generation")
+            appendLine("Native bridge: $nativeWindowState")
             appendLine("Frames posted: $frameCount")
             appendLine("Last buffer: $lastPost")
             append("Touch taps: $touchCount")
