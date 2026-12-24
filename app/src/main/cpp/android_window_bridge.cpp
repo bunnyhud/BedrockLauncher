@@ -199,3 +199,65 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJli(
     dlclose(handle);
     return toJavaString(env, message);
 }
+
+
+// Probe the ordered JLI -> JVM load path without invoking either launch entry point.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJvm(
+    JNIEnv* env, jobject /* thiz */, jstring jliPath, jstring jvmPath) {
+    if (jliPath == nullptr || jvmPath == nullptr) {
+        return toJavaString(env, "JVM: JLI/JVM library path is missing");
+    }
+    const char* rawJli = env->GetStringUTFChars(jliPath, nullptr);
+    if (rawJli == nullptr) return toJavaString(env, "JVM: could not read JLI path");
+    const std::string jli(rawJli);
+    env->ReleaseStringUTFChars(jliPath, rawJli);
+    const char* rawJvm = env->GetStringUTFChars(jvmPath, nullptr);
+    if (rawJvm == nullptr) return toJavaString(env, "JVM: could not read JVM path");
+    const std::string jvm(rawJvm);
+    env->ReleaseStringUTFChars(jvmPath, rawJvm);
+
+    if (jli.empty() || jli.front() != '/' || jli.size() < 9 ||
+        jli.compare(jli.size() - 9, 9, "libjli.so") != 0 ||
+        jvm.empty() || jvm.front() != '/' || jvm.size() < 10 ||
+        jvm.compare(jvm.size() - 10, 10, "libjvm.so") != 0) {
+        return toJavaString(env, "JVM: expected absolute paths ending in libjli.so and libjvm.so");
+    }
+
+    dlerror();
+    void* jliHandle = dlopen(jli.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (jliHandle == nullptr) {
+        const char* error = dlerror();
+        char message[768];
+        std::snprintf(message, sizeof(message), "JVM: loading libjli.so failed: %s",
+                      error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+
+    dlerror();
+    void* jvmHandle = dlopen(jvm.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (jvmHandle == nullptr) {
+        const char* error = dlerror();
+        char message[768];
+        std::snprintf(message, sizeof(message), "JVM: libjli.so loaded, but libjvm.so failed: %s",
+                      error ? error : "unknown linker error");
+        dlclose(jliHandle);
+        return toJavaString(env, message);
+    }
+
+    dlerror();
+    void* createVm = dlsym(jvmHandle, "JNI_CreateJavaVM");
+    const char* symbolError = dlerror();
+    const bool found = createVm != nullptr && symbolError == nullptr;
+    char message[512];
+    if (found) {
+        std::snprintf(message, sizeof(message),
+                      "JVM: libjli.so and libjvm.so loaded; JNI_CreateJavaVM export found (VM not started)");
+    } else {
+        std::snprintf(message, sizeof(message), "JVM: JNI_CreateJavaVM lookup failed: %s",
+                      symbolError ? symbolError : "symbol address is null");
+    }
+    dlclose(jvmHandle);
+    dlclose(jliHandle);
+    return toJavaString(env, message);
+}
