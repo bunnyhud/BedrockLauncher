@@ -1384,10 +1384,13 @@ class MainActivity : Activity() {
             val versionDir = File(filesDir, "java_versions/$versionId").canonicalFile
             val versionsRoot = File(filesDir, "java_versions").canonicalFile
             require(versionDir.path.startsWith(versionsRoot.path + File.separator)) { "Некорректная папка версии" }
+            // The launcher supplies explicit width/height substitutions, so enable
+            // Mojang's corresponding conditional arguments in the resolved plan.
             val plan = JavaLaunchPlan.create(
                 versionDir,
                 File(filesDir, "java_games/$versionId").apply { mkdirs() },
-                runtimeDir
+                runtimeDir,
+                features = mapOf("has_custom_resolution" to true)
             )
             val message = buildString {
                 appendLine("Версия: ${plan.versionId}")
