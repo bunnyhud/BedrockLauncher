@@ -1284,6 +1284,13 @@ class MainActivity : Activity() {
             }
             val javaExecutable = File(runtimeDir, "bin/java")
             require(javaExecutable.isFile) { "В Runtime отсутствует bin/java" }
+            val requiredMajor = requiredJavaMajor(versionId)
+            val actualMajor = runtimeJavaMajor(runtimeDir)
+            if (requiredMajor != null) {
+                require(actualMajor == requiredMajor) {
+                    "Minecraft $versionId требует Java $requiredMajor, а выбранный Runtime: ${actualMajor?.let { "Java $it" } ?: "неизвестная версия"}. Выбери совместимый Runtime в каталоге версий."
+                }
+            }
             val versionDir = File(filesDir, "java_versions/$versionId").canonicalFile
             val versionsRoot = File(filesDir, "java_versions").canonicalFile
             require(versionDir.path.startsWith(versionsRoot.path + File.separator)) { "Некорректная папка версии" }
