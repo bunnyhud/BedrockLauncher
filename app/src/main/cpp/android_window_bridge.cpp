@@ -2,7 +2,10 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/log.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
 #include <mutex>
+#include <cstdio>
 
 namespace {
 constexpr const char* kTag = "NexoraWindow";
@@ -14,6 +17,10 @@ void replaceWindow(ANativeWindow* next) {
     ANativeWindow* previous = gWindow;
     gWindow = next;
     if (previous != nullptr) ANativeWindow_release(previous);
+}
+
+jstring toJavaString(JNIEnv* env, const char* value) {
+    return env->NewStringUTF(value);
 }
 }
 
@@ -53,4 +60,101 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeHeight(
     JNIEnv* /* env */, jobject /* thiz */) {
     std::lock_guard<std::mutex> lock(gWindowMutex);
     return gWindow == nullptr ? 0 : ANativeWindow_getHeight(gWindow);
+}
+
+// Creates a short-lived EGL ES2 context and clears the supplied Android Surface.
+// This validates the native EGL path only; it does not initialize MobileGlues or GLFW.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
+    JNIEnv* env, jobject /* thiz */, jobject surface) {
+    if (surface == nullptr) return toJavaString(env, "EGL: invalid Surface");
+
+    ANativeWindow* window = ANativeWindow_fromSurface(env, surface);
+    if (window == nullptr) return toJavaString(env, "EGL: ANativeWindow acquisition failed");
+
+    EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (display == EGL_NO_DISPLAY) {
+        ANativeWindow_release(window);
+        char message[96];
+        std::snprintf(message, sizeof(message), "EGL: eglGetDisplay failed (0x%04x)", eglGetError());
+        return toJavaString(env, message);
+    }
+
+    EGLint major = 0, minor = 0;
+    if (eglInitialize(display, &major, &minor) != EGL_TRUE) {
+        const EGLint error = eglGetError();
+        ANativeWindow_release(window);
+        char message[96];
+        std::snprintf(message, sizeof(message), "EGL: initialize failed (0x%04x)", error);
+        return toJavaString(env, message);
+    }
+
+    EGLConfig config = nullptr;
+    EGLint configCount = 0;
+    const EGLint configAttributes[] = {
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_NONE
+    };
+    if (eglChooseConfig(display, configAttributes, &config, 1, &configCount) != EGL_TRUE ||
+        configCount < 1) {
+        const EGLint error = eglGetError();
+        eglTerminate(display);
+        ANativeWindow_release(window);
+        char message[96];
+        std::snprintf(message, sizeof(message), "EGL: no ES2 window config (0x%04x)", error);
+        return toJavaString(env, message);
+    }
+
+    const EGLint contextAttributes[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    EGLContext context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttributes);
+    if (context == EGL_NO_CONTEXT) {
+        const EGLint error = eglGetError();
+        eglTerminate(display);
+        ANativeWindow_release(window);
+        char message[96];
+        std::snprintf(message, sizeof(message), "EGL: context creation failed (0x%04x)", error);
+        return toJavaString(env, message);
+    }
+
+    const EGLint surfaceAttributes[] = { EGL_NONE };
+    EGLSurface eglSurface = eglCreateWindowSurface(
+        display, config, reinterpret_cast<EGLNativeWindowType>(window), surfaceAttributes);
+    if (eglSurface == EGL_NO_SURFACE) {
+        const EGLint error = eglGetError();
+        eglDestroyContext(display, context);
+        eglTerminate(display);
+        ANativeWindow_release(window);
+        char message[96];
+        std::snprintf(message, sizeof(message), "EGL: window surface failed (0x%04x)", error);
+        return toJavaString(env, message);
+    }
+
+    bool success = eglMakeCurrent(display, eglSurface, eglSurface, context) == EGL_TRUE;
+    EGLint error = success ? EGL_SUCCESS : eglGetError();
+    if (success) {
+        glViewport(0, 0, ANativeWindow_getWidth(window), ANativeWindow_getHeight(window));
+        glClearColor(0.035f, 0.18f, 0.29f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        success = glGetError() == GL_NO_ERROR && eglSwapBuffers(display, eglSurface) == EGL_TRUE;
+        if (!success) error = eglGetError();
+    }
+
+    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroySurface(display, eglSurface);
+    eglDestroyContext(display, context);
+    eglTerminate(display);
+    ANativeWindow_release(window);
+
+    char message[128];
+    if (success) {
+        std::snprintf(message, sizeof(message), "EGL %d.%d + OpenGL ES 2.0: frame rendered and swapped",
+                      major, minor);
+        __android_log_print(ANDROID_LOG_INFO, kTag, "%s", message);
+    } else {
+        std::snprintf(message, sizeof(message), "EGL: make-current/render/swap failed (0x%04x)", error);
+        __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", message);
+    }
+    return toJavaString(env, message);
 }
