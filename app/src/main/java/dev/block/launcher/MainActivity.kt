@@ -1049,8 +1049,20 @@ class MainActivity : Activity() {
                 "https://play.google.com/apps/testing/$game"
             else
                 "https://play.google.com/store/apps/details?id=$game"
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
-            catch (_: Exception) { toast("Не удалось открыть Google Play") }
+            val openStore = {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+                catch (_: Exception) { toast("Не удалось открыть Google Play") }
+            }
+            if (selected == "beta") {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Перейти на Minecraft Beta?")
+                    .setMessage("Бета заменит обычный Minecraft. Сначала сделай резервные копии важных миров. Продолжить в Google Play?")
+                    .setNegativeButton("ОТМЕНА", null)
+                    .setPositiveButton("ПРОДОЛЖИТЬ") { _, _ -> openStore() }
+                    .show()
+            } else {
+                openStore()
+            }
         }, LinearLayout.LayoutParams(-1, dp(45)).apply { topMargin = dp(8) })
 
         body.addView(action("▶  ЗАПУСТИТЬ BEDROCK ИЗ NEXORA", true) {
