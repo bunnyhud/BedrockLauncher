@@ -26,6 +26,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         Thread(runnable, "Nexora-EGL-SmokeTest").apply { isDaemon = true }
     }
     @Volatile private var eglTestGeneration = 0
+    @Volatile private var eglTestedSurfaceGeneration = -1
     @Volatile private var nativeWindowState = "not initialized"
     @Volatile private var eglState = "not tested"
     @Volatile private var surfaceReady = false
@@ -142,6 +143,10 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         } catch (error: Throwable) {
             "JNI error: ${error.javaClass.simpleName}: ${error.message}"
         }
+        // A resize callback may follow surfaceCreated for the same Surface.
+        // Run one EGL smoke test per Surface generation, not once per callback.
+        if (eglTestedSurfaceGeneration == generation) return
+        eglTestedSurfaceGeneration = generation
         // EGL initialization can block on some device drivers. Keep it off the UI
         // thread and retain a Surface wrapper until the native smoke test finishes.
         val testGeneration = ++eglTestGeneration
