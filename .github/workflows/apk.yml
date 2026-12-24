@@ -86,7 +86,11 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           unzip -p "$APK" lib/arm64-v8a/libnexora_window.so > /tmp/libnexora_window.so
           test -s /tmp/libnexora_window.so
-          readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe        run: |
+          readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe$'
+          readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe$'
+          echo "NEXORA isolated JNI_CreateJavaVM and JLI_Launch diagnostic entry points are exported."
+      - name: Verify packaged MobileGlues ELF
+        run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           unzip -p "$APK" lib/arm64-v8a/libmobileglues.so > /tmp/libmobileglues.so
