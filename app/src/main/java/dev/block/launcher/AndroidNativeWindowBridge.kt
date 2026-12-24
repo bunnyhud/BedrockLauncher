@@ -17,4 +17,5 @@ class AndroidNativeWindowBridge {
     external fun nativeRelease()
     external fun nativeWidth(): Int
     external fun nativeHeight(): Int
+    external fun nativeEglSmokeTest(surface: Surface?): String
 }
