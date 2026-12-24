@@ -129,7 +129,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         nativeWindowState = "released on activity destroy"
         eglTestGeneration++
         eglState = "activity destroyed"
-        eglExecutor.shutdownNow()
+        eglExecutor.shutdown()
         super.onDestroy()
     }
 
