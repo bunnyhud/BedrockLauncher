@@ -964,21 +964,57 @@ class MainActivity : Activity() {
     }
 
     private fun versions() {
-        addHeading("ВЕРСИИ MINECRAFT", "Проверка установленной версии и переход к официальному обновлению.")
+        addHeading("BEDROCK VERSION CENTER", "Менеджер Minecraft Bedrock • официальные каналы и запуск из NEXORA")
         val installed = version()
-        val panel = vertical()
-        panel.addView(text("УСТАНОВЛЕННАЯ ВЕРСИЯ", 11f, muted, true))
+        val packageInfo = try { packageManager.getPackageInfo(game, 0) } catch (_: Exception) { null }
+        val panel = vertical().apply {
+            background = shape(Color.rgb(13, 31, 48), green, 14)
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+        }
+        panel.addView(text("ТЕКУЩАЯ УСТАНОВКА", 11f, muted, true))
         panel.addView(text(installed ?: "Minecraft Bedrock не обнаружен", 22f, green, true))
-        panel.addView(text("NEXORA определяет версию установленной игры. Установка или откат игровых APK из сторонних источников здесь не выполняются: это может повредить данные миров и нарушить безопасность.", 12f, pale))
+        panel.addView(text(
+            if (packageInfo != null) "Пакет: $game • версия приложения установлена на устройстве"
+            else "Игра пока не установлена. Выбери официальный канал ниже.",
+            10f, pale
+        ))
         card(panel)
-        body.addView(action("ОТКРЫТЬ ОФИЦИАЛЬНУЮ СТРАНИЦУ MINECRAFT", true) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$game")))
-            } catch (_: Exception) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$game")))
-            }
-        })
-        body.addView(text("Выбор версий будет доступен для контента и совместимых сборок. Саму игру Android обновляет через официальный магазин.", 11f, muted))
+
+        val prefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
+        val selected = prefs.getString("channel", "stable") ?: "stable"
+        body.addView(text("КАНАЛ ВЕРСИЙ", 14f, Color.WHITE, true))
+        body.addView(text("Сейчас доступны официальные каналы распространения. Google Play управляет подписанными пакетами и лицензией Minecraft; NEXORA не раздаёт чужие APK и не подменяет подпись игры.", 11f, muted))
+        val channels = horizontal().apply { gravity = Gravity.CENTER }
+        channels.addView(action(if (selected == "stable") "✓ STABLE" else "STABLE", selected == "stable") {
+            prefs.edit().putString("channel", "stable").apply()
+            render()
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+        channels.addView(action(if (selected == "beta") "✓ BETA" else "BETA", selected == "beta") {
+            prefs.edit().putString("channel", "beta").apply()
+            render()
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
+        body.addView(channels)
+
+        body.addView(action(if (selected == "beta") "ОТКРЫТЬ ОФИЦИАЛЬНОЕ БЕТА-ТЕСТИРОВАНИЕ" else "СКАЧАТЬ / ОБНОВИТЬ BEDROCK", true) {
+            val target = if (selected == "beta")
+                "https://play.google.com/apps/testing/$game"
+            else
+                "https://play.google.com/store/apps/details?id=$game"
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+            catch (_: Exception) { toast("Не удалось открыть Google Play") }
+        }, LinearLayout.LayoutParams(-1, dp(45)).apply { topMargin = dp(8) })
+
+        body.addView(action("▶  ЗАПУСТИТЬ BEDROCK ИЗ NEXORA", true) {
+            launchGame()
+        }, LinearLayout.LayoutParams(-1, dp(45)).apply { topMargin = dp(7) })
+
+        val note = vertical().apply {
+            background = shape(surface2, border, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        note.addView(text("ВАЖНО О СТАРЫХ ВЕРСИЯХ", 12f, green, true))
+        note.addView(text("Публичного официального каталога APK всех исторических Android-версий Minecraft нет. Google Play выдаёт совместимую подписанную версию для аккаунта и устройства, поэтому NEXORA не может честно обещать установку любой старой версии одним нажатием. Отдельный процесс Minecraft также запускается Android как самостоятельное приложение — лаунчер может управлять запуском, но не встраивать игру в своё окно.", 11f, pale))
+        body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 
 
