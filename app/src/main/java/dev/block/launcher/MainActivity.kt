@@ -1396,8 +1396,9 @@ class MainActivity : Activity() {
                 appendLine("JVM-аргументов: ${plan.jvmArguments.size}")
                 appendLine("Игровых аргументов: ${plan.gameArguments.size}")
                 appendLine("Runtime: ${runtimeDir.name}")
+                appendLine("JLI: ${plan.jliLibrary.relativeTo(runtimeDir).invariantSeparatorsPath}")
                 appendLine()
-                append("План сформирован. Это ещё не запуск игры: Android-графический backend, нативные библиотеки и авторизация пока не подключены.")
+                append("План сформирован. JLI-библиотека проверена, но нативный JVM host, Android-графический backend и авторизация пока не подключены.")
             }
             android.app.AlertDialog.Builder(this)
                 .setTitle("План запуска • $versionId")
