@@ -1166,6 +1166,22 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(40)))
     }
 
+    private fun requiredJavaMajor(versionId: String): Int? {
+        val match = Regex("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?").find(versionId) ?: return null
+        val major = match.groupValues[1].toIntOrNull() ?: return null
+        val minor = match.groupValues[2].toIntOrNull() ?: return null
+        val patch = match.groupValues[3].toIntOrNull() ?: 0
+        return when {
+            major >= 26 -> 25
+            major == 1 && minor >= 20 && patch >= 5 -> 21
+            major == 1 && minor >= 21 -> 21
+            major == 1 && minor >= 18 -> 17
+            major == 1 && minor == 17 -> 16
+            major == 1 && minor <= 16 -> 8
+            else -> null
+        }
+    }
+
     private fun renderOfficialJavaVersions(query: String, status: TextView, results: LinearLayout) {
         results.removeAllViews()
         val q = query.trim()
@@ -1189,6 +1205,27 @@ class MainActivity : Activity() {
             val installed = File(filesDir, "java_versions/$id/install.complete").isFile && jar.isFile
             row.addView(text(id, 14f, Color.WHITE, true))
             row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
+            val requiredJava = requiredJavaMajor(id)
+            if (requiredJava != null) {
+                val runtimePrefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+                val selectedRuntimeName = runtimePrefs.getString("selected_runtime", "").orEmpty()
+                val selectedRuntime = File(filesDir, "java_runtimes/$selectedRuntimeName")
+                val runtimeProps = File(selectedRuntime, "runtime.properties")
+                val installedJava = if (runtimeProps.isFile) {
+                    runtimeProps.readLines().firstOrNull { it.startsWith("javaVersion=") }
+                        ?.substringAfter("=")?.substringBefore(".")?.toIntOrNull()
+                } else null
+                val compatibility = when {
+                    installedJava == null -> "Нужна Java $requiredJava • Runtime не выбран"
+                    installedJava == requiredJava -> "✓ Java $installedJava подходит"
+                    else -> "⚠ Нужна Java $requiredJava • выбрана Java $installedJava"
+                }
+                row.addView(text(compatibility, 9f, when {
+                    installedJava == requiredJava -> green
+                    installedJava == null -> muted
+                    else -> Color.rgb(255, 190, 90)
+                }, installedJava == requiredJava))
+            }
             row.addView(text(
                 if (installed) "✓ КЛИЕНТ НА ДИСКЕ • ${formatSize(jar.length())}"
                 else "НЕ УСТАНОВЛЕНА",
