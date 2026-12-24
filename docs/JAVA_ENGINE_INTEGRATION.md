@@ -34,7 +34,8 @@ No FCL APK binaries or proprietary signing material are copied by this integrati
 - Added a persistent Java settings page for graphics preferences, memory allocation and custom JVM arguments. These values are stored but are not yet applied to a running game.
 - Added a reader for Mojang’s official version manifest, listing Release and Snapshot entries and fetching per-version metadata from `piston-meta.mojang.com`.
 - Added a client JAR downloader for selected versions. It accepts only HTTPS downloads from Mojang’s client-file hosts, checks the expected byte length and SHA-1 from version metadata, writes to a temporary file, and only then installs `client.jar` into app-private storage. A failed/incomplete download is discarded.
-- The selected version is saved and its client JAR can be downloaded and verified. Libraries, assets, authentication and actual JVM launch are still not implemented.
+- Added staged downloads for applicable version library artifacts, the asset index, and the asset object store. Existing files are reused only after SHA-1 and size verification; partial files are discarded. Download URLs are restricted to HTTPS host allowlists, redirects are checked, and asset/library counts and total asset size are bounded.
+- The selected version is saved and the client JAR, applicable library artifacts, asset index, and asset objects can be downloaded and verified. Native classifier extraction, authentication and actual JVM launch are still not implemented.
 - Added Commons Compress and XZ support, and enabled pull-request APK builds in GitHub Actions.
 
 This is a runtime-management foundation only; it does not yet execute the imported JVM or launch Minecraft.
