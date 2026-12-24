@@ -7,6 +7,7 @@
 #include <mutex>
 #include <cstdio>
 #include <cstring>
+#include <stdlib.h>
 #include <dlfcn.h>
 #include <string>
 
