@@ -1278,6 +1278,14 @@ class MainActivity : Activity() {
                     })
                 } else {
                     row.addView(text("Совместимый Android Runtime Java $requiredJava пока не импортирован.", 9f, muted))
+                    if (requiredJava in listOf(8, 17, 21, 25)) {
+                        row.addView(action("⬇  ПОЛУЧИТЬ JAVA $requiredJava", false) {
+                            if (requiredJava == 8) downloadOfficialJavaRuntime(requiredJava)
+                            else installBundledJavaRuntime(requiredJava)
+                        })
+                    } else {
+                        row.addView(text("Для Java $requiredJava используй импорт Android Runtime из менеджера.", 9f, muted))
+                    }
                 }
             }
             row.addView(text(
