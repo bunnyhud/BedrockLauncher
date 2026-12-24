@@ -1128,7 +1128,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(37)).apply { bottomMargin = dp(3) })
         }
         body.addView(text("СКАЧАТЬ ПРОВЕРЕННЫЙ ANDROID ARM64 RUNTIME", 11f, green, true))
-        body.addView(text("Официальные сборки OpenJDK от AngelAuraMC. NEXORA проверит SHA-256 архива перед распаковкой. Размер загрузки — примерно 26–38 МБ.", 10f, muted))
+        body.addView(text("Проверенные сборки Android OpenJDK от AngelAuraMC. NEXORA проверит SHA-256 архива перед распаковкой. Размер загрузки — примерно 26–38 МБ.", 10f, muted))
         listOf(8, 17, 21, 25).forEach { major ->
             body.addView(action("⬇  СКАЧАТЬ JAVA $major • ARM64", false) {
                 downloadOfficialJavaRuntime(major)
@@ -1146,6 +1146,35 @@ class MainActivity : Activity() {
         val selectedRuntimeFile = runtimes.firstOrNull { it.name == selectedRuntime }
         body.addView(text("ВЫБРАННЫЙ RUNTIME: ${selectedRuntimeFile?.name ?: "не выбран"}", 11f, if (selectedRuntimeFile != null) green else muted, true))
         body.addView(text("Выбор сохраняется и станет основным Java Runtime после подключения игрового движка. Совместимость проверяй по требованиям конкретной версии Minecraft.", 10f, muted))
+        val glesVersion = try {
+            (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .deviceConfigurationInfo.reqGlEsVersion
+        } catch (_: Exception) { 0 }
+        val glesMajor = glesVersion shr 16
+        val glesMinor = glesVersion and 0xffff
+        val glesText = if (glesVersion == 0) "не определено" else "$glesMajor.$glesMinor"
+        val arm64 = android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")
+        val vulkan = packageManager.hasSystemFeature("android.hardware.vulkan.level")
+        val graphicsPanel = vertical().apply {
+            background = shape(Color.rgb(13, 31, 48), green, 12)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+        }
+        graphicsPanel.addView(text("ПРОВЕРКА ГРАФИЧЕСКОЙ СОВМЕСТИМОСТИ", 11f, green, true))
+        graphicsPanel.addView(text(
+            "ABI: ${android.os.Build.SUPPORTED_ABIS.joinToString()}  •  OpenGL ES: $glesText  •  Vulkan: ${if (vulkan) "обнаружен" else "не обнаружен"}",
+            10f, pale
+        ))
+        graphicsPanel.addView(text(
+            if (!arm64) "Для текущих Runtime нужен ARM64 (arm64-v8a)."
+            else if (glesVersion >= 0x30000) "Устройство подходит по базовым требованиям MobileGlues (GLES 3.0+); предпочтительно GLES 3.2."
+            else "OpenGL ES ниже 3.0: современный MobileGlues backend может не запуститься.",
+            10f, if (arm64 && glesVersion >= 0x30000) green else Color.rgb(255, 190, 90)
+        ))
+        graphicsPanel.addView(text(
+            "Кандидаты движка: MobileGlues для современного OpenGL на GLES 3.x; GL4ES — для старого OpenGL 2.1. Это диагностика устройства, сами графические backend ещё подключаются.",
+            10f, muted
+        ))
+        body.addView(graphicsPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7); bottomMargin = dp(7) })
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
