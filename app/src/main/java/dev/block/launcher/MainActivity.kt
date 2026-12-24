@@ -251,6 +251,7 @@ class MainActivity : Activity() {
             "ИЗБРАННОЕ" -> favorites()
             "ВЕРСИИ" -> versions()
             "JAVA" -> javaCatalog()
+            "JAVA_SETTINGS" -> javaSettingsPage()
             "СЕРВЕРЫ" -> servers()
             "НАСТРОЙКИ" -> settings()
             "МУЗЫКА" -> musicPage()
@@ -1015,9 +1016,80 @@ class MainActivity : Activity() {
     private var javaLoader = ""
     private var javaGameVersion = ""
 
+    private fun javaSettingsPage() {
+        addHeading("НАСТРОЙКИ JAVA", "Параметры профиля NEXORA. Они сохраняются отдельно и будут передаваться игровому движку после его интеграции.")
+        val prefs = getSharedPreferences("nexora_java_game_settings", MODE_PRIVATE)
+        val panel = vertical().apply {
+            background = getDrawable(R.drawable.nexora_glass)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        fun slider(label: String, key: String, min: Int, max: Int, default: Int, suffix: String = "") {
+            val row = horizontal()
+            val value = text("", 11f, green, true)
+            row.addView(text(label, 12f, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(value)
+            panel.addView(row)
+            val seek = SeekBar(this).apply {
+                this.max = max - min
+                progress = (prefs.getInt(key, default).coerceIn(min, max) - min)
+                progressTintList = ColorStateList.valueOf(green)
+                thumbTintList = ColorStateList.valueOf(green)
+            }
+            fun show(v: Int) { value.text = "$v$suffix" }
+            show(seek.progress + min)
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val v = progress + min
+                    show(v)
+                    if (fromUser) prefs.edit().putInt(key, v).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+            panel.addView(seek, LinearLayout.LayoutParams(-1, dp(36)))
+        }
+        fun toggle(label: String, key: String, default: Boolean) {
+            panel.addView(CheckBox(this).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                buttonTintList = ColorStateList.valueOf(green)
+                isChecked = prefs.getBoolean(key, default)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+            })
+        }
+        panel.addView(text("ГРАФИКА", 12f, green, true).apply { setPadding(0, dp(5), 0, dp(4)) })
+        slider("Поле зрения (FOV)", "fov", 30, 110, 70)
+        slider("Дальность прорисовки", "render_distance", 2, 32, 12, " чанков")
+        slider("Максимум FPS", "max_fps", 30, 240, 120)
+        slider("Масштаб интерфейса", "gui_scale", 0, 4, 0)
+        slider("Яркость / гамма", "gamma", 0, 100, 50, "%")
+        panel.addView(text("ЭФФЕКТЫ И ПРОИЗВОДИТЕЛЬНОСТЬ", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        toggle("Вертикальная синхронизация (VSync)", "vsync", true)
+        toggle("Частицы", "particles", true)
+        toggle("Облака", "clouds", true)
+        toggle("Сглаживание интерфейса", "smooth_ui", true)
+        toggle("Автоматически выбирать оптимальную графику", "auto_graphics", false)
+        panel.addView(text("УПРАВЛЕНИЕ", 12f, green, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        slider("Чувствительность мыши / касания", "sensitivity", 1, 200, 100, "%")
+        toggle("Инвертировать ось Y", "invert_y", false)
+        toggle("Показывать экранные кнопки", "touch_controls", true)
+        body.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        body.addView(action("↶  СБРОСИТЬ НАСТРОЙКИ", true) {
+            android.app.AlertDialog.Builder(this).setTitle("Сбросить настройки Java?")
+                .setMessage("Все параметры вернутся к значениям по умолчанию.")
+                .setNegativeButton("Отмена", null).setPositiveButton("Сбросить") { _, _ ->
+                    prefs.edit().clear().apply()
+                    render()
+                }.show()
+        }, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(action("←  НАЗАД К JAVA", false) { tab = "JAVA"; render() },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        body.addView(text("Пока это сохранённый профиль настроек NEXORA: текущая сборка ещё не применяет эти значения к Minecraft Java, поскольку игровой движок и запуск JVM находятся в разработке.", 10f, muted))
+    }
+
     private fun javaCatalog() {
         addHeading("JAVA EDITION", "Java-каталог, профили и управление Android JRE.")
-        val runtimePanel = vertical().apply {
+        body.addView(action("⚙  НАСТРОЙКИ JAVA", true) { tab = "JAVA_SETTINGS"; render() },\n            LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })\n        val runtimePanel = vertical().apply {
             background = getDrawable(R.drawable.nexora_glass)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
