@@ -974,11 +974,33 @@ class MainActivity : Activity() {
         panel.addView(text("ТЕКУЩАЯ УСТАНОВКА", 11f, muted, true))
         panel.addView(text(installed ?: "Minecraft Bedrock не обнаружен", 22f, green, true))
         panel.addView(text(
-            if (packageInfo != null) "Пакет: $game • версия приложения установлена на устройстве"
+            if (packageInfo != null) "Пакет: $game • Minecraft установлен на устройстве"
             else "Игра пока не установлена. Выбери официальный канал ниже.",
             10f, pale
         ))
+        if (packageInfo != null) {
+            val buildCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+            val apkFile = File(packageInfo.applicationInfo.sourceDir)
+            val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+            panel.addView(text("BUILD $buildCode  •  APK ${formatSize(apkFile.length())}", 10f, muted, true))
+            panel.addView(text("УСТАНОВЛЕНА: ${dateFormat.format(java.util.Date(packageInfo.firstInstallTime))}", 10f, pale))
+            panel.addView(text("ОБНОВЛЕНА: ${dateFormat.format(java.util.Date(packageInfo.lastUpdateTime))}", 10f, pale))
+        }
         card(panel)
+
+        if (packageInfo != null) {
+            body.addView(action("⚙  УПРАВЛЯТЬ УСТАНОВКОЙ BEDROCK", false) {
+                try {
+                    startActivity(Intent(
+                        Intent.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$game")
+                    ))
+                } catch (_: Exception) { toast("Не удалось открыть настройки приложения") }
+            }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        }
+        body.addView(action("↻  ОБНОВИТЬ СВЕДЕНИЯ ОБ УСТАНОВКЕ", false) {
+            render()
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
 
         val prefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
         val selected = prefs.getString("channel", "stable") ?: "stable"
