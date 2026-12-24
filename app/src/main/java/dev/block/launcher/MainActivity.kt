@@ -1027,6 +1027,11 @@ class MainActivity : Activity() {
             warning.addView(text("⚠  ПЕРЕД УСТАНОВКОЙ BETA", 12f, Color.rgb(255, 205, 120), true))
             warning.addView(text("Сделай резервную копию миров. Бета заменяет обычный Minecraft, может содержать ошибки, а миры из новой версии могут не открыться в старой.", 10f, pale))
             body.addView(warning, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            body.addView(action("ОФИЦИАЛЬНАЯ ИНСТРУКЦИЯ MINECRAFT BETA", false) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://help.minecraft.net/hc/en-us/articles/4423653831821")))
+                } catch (_: Exception) { toast("Не удалось открыть инструкцию") }
+            }, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
         }
         val channels = horizontal().apply { gravity = Gravity.CENTER }
         channels.addView(action(if (selected == "stable") "✓ STABLE" else "STABLE", selected == "stable") {
