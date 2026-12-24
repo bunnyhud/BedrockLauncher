@@ -25,6 +25,16 @@ object JavaRuntimeManager {
         }?.sortedBy { it.version } ?: emptyList()
     }
 
+    fun remove(context: Context, directoryName: String) {
+        require(directoryName.matches(Regex("jre-[A-Za-z0-9._-]+"))) { "Недопустимое имя runtime" }
+        val root = File(context.filesDir, "java_runtimes").canonicalFile
+        val target = File(root, directoryName).canonicalFile
+        require(target.parentFile == root && target.isDirectory && !Files.isSymbolicLink(target.toPath())) {
+            "Runtime не найден"
+        }
+        check(target.deleteRecursively()) { "Не удалось удалить runtime" }
+    }
+
     fun importTarXz(context: Context, uri: Uri, displayName: String): RuntimeInfo {
         require(displayName.lowercase(Locale.ROOT).endsWith(".tar.xz")) { "Выбери Android JRE в формате .tar.xz" }
         val parent = File(context.filesDir, "java_runtimes").apply { mkdirs() }
