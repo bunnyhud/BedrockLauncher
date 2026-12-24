@@ -1182,6 +1182,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun runtimeJavaMajor(runtime: File): Int? {
+        val properties = File(runtime, "runtime.properties")
+        if (!properties.isFile) return null
+        val version = properties.readLines().firstOrNull { it.startsWith("javaVersion=") }
+            ?.substringAfter("=")?.trim()?.removeSurrounding("\"") ?: return null
+        val parts = version.split(".", "-", "_")
+        return if (parts.firstOrNull() == "1") parts.getOrNull(1)?.toIntOrNull()
+            else parts.firstOrNull()?.toIntOrNull()
+    }
+
+    private fun compatibleJavaRuntime(requiredMajor: Int): File? {
+        val root = File(filesDir, "java_runtimes")
+        return root.listFiles()?.asSequence()
+            ?.filter { it.isDirectory && File(it, "runtime.properties").isFile && File(it, "bin/java").isFile }
+            ?.filter { runtimeJavaMajor(it) == requiredMajor }
+            ?.sortedBy { it.name }
+            ?.firstOrNull()
+    }
+
     private fun renderOfficialJavaVersions(query: String, status: TextView, results: LinearLayout) {
         results.removeAllViews()
         val q = query.trim()
@@ -1225,6 +1244,15 @@ class MainActivity : Activity() {
                     installedJava == null -> muted
                     else -> Color.rgb(255, 190, 90)
                 }, installedJava == requiredJava))
+                val matchingRuntime = compatibleJavaRuntime(requiredJava)
+                if (matchingRuntime != null) {
+                    row.addView(action("✓  ВЫБРАТЬ JAVA $requiredJava • ${matchingRuntime.name}", false) {
+                        runtimePrefs.edit().putString("selected_runtime", matchingRuntime.name).apply()
+                        toast("Для Minecraft $id выбран совместимый Java $requiredJava: ${matchingRuntime.name}")
+                    })
+                } else {
+                    row.addView(text("Совместимый Android Runtime Java $requiredJava пока не импортирован.", 9f, muted))
+                }
             }
             row.addView(text(
                 if (installed) "✓ КЛИЕНТ НА ДИСКЕ • ${formatSize(jar.length())}"
