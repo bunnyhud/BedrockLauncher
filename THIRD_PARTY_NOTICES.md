@@ -12,7 +12,7 @@ MobileGlues includes third-party components with their own licenses. See
 `third_party/MobileGlues/LICENSE`, the upstream README, and the license files
 inside its recursive submodules for the complete notices.
 
-The current NEXORA build packages the ARM64 MobileGlues native core. The Android
+The NEXORA build packages the ARM64 MobileGlues native core. The APK workflow applies the small, separately tracked patch in `patches/mobileglues-strip-debug.patch` to remove native debug sections while retaining exported GL/EGL symbols. The Android
 OpenGL ES smoke test verifies the platform graphics context separately. The
 LWJGL/GLFW process bridge and renderer environment integration are still being
 implemented; packaging this library alone does not mean Minecraft Java can
