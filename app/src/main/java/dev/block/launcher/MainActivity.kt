@@ -1820,7 +1820,7 @@ class MainActivity : Activity() {
                 File(runtimeDir, "runtime.properties").writeText(
                     "architecture=aarch64\njavaVersion=$javaVersion\n" +
                     "libjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
-                    "libjli=${jli.relativeTo(runtimeDir).invariantSeparatorsPath}\\n" +
+                    "libjli=${jli.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
                     "java=${javaBin.relativeTo(runtimeDir).invariantSeparatorsPath}\n"
                 )
                 runOnUiThread {
