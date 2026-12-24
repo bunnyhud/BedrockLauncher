@@ -29,7 +29,12 @@ internal object JavaLaunchPlan {
             listOf(javaExecutable.absolutePath) + jvmArguments + mainClass + gameArguments
     }
 
-    fun create(versionDir: File, workingDirectory: File, runtimeDirectory: File): Plan {
+    fun create(
+        versionDir: File,
+        workingDirectory: File,
+        runtimeDirectory: File,
+        features: Map<String, Boolean> = emptyMap()
+    ): Plan {
         require(File(versionDir, "install.complete").isFile) { "Minecraft version is not completely installed" }
         val manifestFile = File(versionDir, "version.json")
         require(manifestFile.isFile) { "Version manifest is missing" }
@@ -144,10 +149,10 @@ internal object JavaLaunchPlan {
         )
 
         val arguments = manifest.optJSONObject("arguments")
-        val jvm = arguments?.optJSONArray("jvm")?.let { resolveArguments(it, substitutions) }
+        val jvm = arguments?.optJSONArray("jvm")?.let { resolveArguments(it, substitutions, features) }
             ?: listOf("-Djava.library.path=\${'$'}{natives_directory}", "-cp", "\${'$'}{classpath}")
                 .map { substitute(it, substitutions) }
-        val game = arguments?.optJSONArray("game")?.let { resolveArguments(it, substitutions) }
+        val game = arguments?.optJSONArray("game")?.let { resolveArguments(it, substitutions, features) }
             ?: listOf("--username", "Player", "--version", versionId, "--gameDir",
                 workingDirectory.absolutePath, "--assetsDir", assetsDirectory.absolutePath,
                 "--assetIndex", assetIndex, "--uuid", "00000000-0000-0000-0000-000000000000",
@@ -194,13 +199,17 @@ internal object JavaLaunchPlan {
     private fun safeRegexMatches(pattern: String, value: String): Boolean =
         try { Regex(pattern).containsMatchIn(value) } catch (_: Exception) { false }
 
-    private fun resolveArguments(array: JSONArray, values: Map<String, String>): List<String> {
+    private fun resolveArguments(
+        array: JSONArray,
+        values: Map<String, String>,
+        features: Map<String, Boolean>
+    ): List<String> {
         val output = mutableListOf<String>()
         for (i in 0 until array.length()) {
             when (val item = array.opt(i)) {
                 is String -> output.add(substitute(item, values))
                 is JSONObject -> {
-                    if (!isAllowed(item.optJSONArray("rules"), emptyMap())) continue
+                    if (!isAllowed(item.optJSONArray("rules"), features)) continue
                     when (val value = item.opt("value")) {
                         is String -> output.add(substitute(value, values))
                         is JSONArray -> for (j in 0 until value.length()) {
