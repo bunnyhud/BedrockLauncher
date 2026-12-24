@@ -1171,7 +1171,7 @@ class MainActivity : Activity() {
             10f, if (arm64 && glesVersion >= 0x30000) green else Color.rgb(255, 190, 90)
         ))
         graphicsPanel.addView(text(
-            "MobileGlues ARM64 уже собран из исходников и включён в APK. Следующий тест отдельно загрузит native-модуль в изолированном Android-процессе. GLFW/LWJGL и игровой surface bridge ещё не подключены.",
+            "MobileGlues ARM64 уже собран из исходников и включён в APK. Native-модуль проверяется отдельно; следующий этап — подготовка Android Surface и моста GLFW/LWJGL. Игровой рендерер пока не подключён.",
             10f, muted
         ))
         body.addView(graphicsPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7); bottomMargin = dp(7) })
@@ -1180,6 +1180,9 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         body.addView(action("⚙  ПРОВЕРИТЬ MOBILEGLUES NATIVE", false) {
             startActivity(Intent(this, MobileGluesProbeActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        body.addView(action("▣  ПРОВЕРИТЬ ANDROID GAME SURFACE", false) {
+            startActivity(Intent(this, AndroidGameSurfaceTestActivity::class.java))
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
 
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))

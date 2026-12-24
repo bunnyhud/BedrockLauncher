@@ -17,6 +17,12 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.Nexora" />
         <activity
+            android:name=".AndroidGameSurfaceTestActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="landscape"
+            android:exported="false"
+            android:theme="@style/Theme.Nexora" />
+        <activity
             android:name=".GraphicsTestActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="landscape"
