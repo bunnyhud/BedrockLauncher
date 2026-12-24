@@ -52,36 +52,8 @@ jobs:
             echo "::error::MobileGlues debug sections were not stripped."
             exit 1
           fi
-          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ glBindTexture
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          BYTES=$(stat -c%s "$APK")
-          echo "APK size: $BYTES bytes"
-          du -h "$APK"
-          if [ "$BYTES" -lt 52428800 ]; then
-            echo "::error::APK is below the required 50 MiB delivery threshold."
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEXORA-BEDROCK-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ eglGetProcAddress
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          BYTES=$(stat -c%s "$APK")
-          echo "APK size: $BYTES bytes"
-          du -h "$APK"
-          if [ "$BYTES" -lt 52428800 ]; then
-            echo "::error::APK is below the required 50 MiB delivery threshold."
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEXORA-BEDROCK-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ glBindTexture$'
+          readelf -Ws /tmp/libmobileglues.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ eglGetProcAddress$'
           echo "MobileGlues ARM64 ELF is present, stripped, and retains OpenGL/EGL exports."
           stat -c "Native library size: %s bytes" /tmp/libmobileglues.so
       - name: Report APK size
