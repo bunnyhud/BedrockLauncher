@@ -172,8 +172,8 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJli(
     if (rawPath == nullptr) return toJavaString(env, "JLI: could not read library path");
     const std::string path(rawPath);
     env->ReleaseStringUTFChars(libraryPath, rawPath);
-    if (path.empty() || path.front() != '/' || path.size() < 10 ||
-        path.compare(path.size() - 10, 10, "libjli.so") != 0) {
+    if (path.empty() || path.front() != '/' || path.size() < 9 ||
+        path.compare(path.size() - 9, 9, "libjli.so") != 0) {
         return toJavaString(env, "JLI: expected an absolute path ending in libjli.so");
     }
     dlerror();
