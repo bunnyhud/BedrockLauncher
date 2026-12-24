@@ -120,7 +120,7 @@ class MainActivity : Activity() {
     }
 
     private fun javaRuntimeStatus(): String {
-        val count = JavaRuntimeManager.listRuntimes(this).size
+        val count = JavaRuntimeManager.list(this).size
         return if (count == 0) "JRE НЕ УСТАНОВЛЕНА" else "$count RUNTIME"
     }
 
