@@ -1076,14 +1076,15 @@ class MainActivity : Activity() {
                 val metadataFile = File(folder, "version.json")
                 metadataFile.writeText(metadataText)
                 val jarFile = File(folder, "client.jar")
-                partial = File(folder, "client.jar.part")
+                val tempFile = File(folder, "client.jar.part")
+                partial = tempFile
                 val gameConnection = (URL(clientUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 60000
                     setRequestProperty("User-Agent", "NEXORA-Launcher/1.0 (Android)")
                 }
                 gameConnection.inputStream.use { input ->
-                    partial.outputStream().use { output ->
+                    tempFile.outputStream().use { output ->
                         val buffer = ByteArray(65536)
                         var total = 0L
                         while (true) {
@@ -1099,7 +1100,7 @@ class MainActivity : Activity() {
                 gameConnection.disconnect()
                 if (expectedSha1.isNotBlank()) {
                     val digest = java.security.MessageDigest.getInstance("SHA-1")
-                    partial.inputStream().use { input ->
+                    tempFile.inputStream().use { input ->
                         val buffer = ByteArray(65536)
                         while (true) {
                             val count = input.read(buffer)
@@ -1111,7 +1112,7 @@ class MainActivity : Activity() {
                     require(actual.equals(expectedSha1, ignoreCase = true)) { "Проверка SHA-1 не пройдена" }
                 }
                 if (jarFile.exists()) jarFile.delete()
-                require(partial.renameTo(jarFile)) { "Не удалось сохранить клиентский JAR" }
+                require(tempFile.renameTo(jarFile)) { "Не удалось сохранить клиентский JAR" }
                 partial = null
                 runOnUiThread {
                     busy = false
