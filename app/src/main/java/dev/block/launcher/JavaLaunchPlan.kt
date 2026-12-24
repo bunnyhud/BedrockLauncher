@@ -142,7 +142,7 @@ internal object JavaLaunchPlan {
             when (val item = array.opt(i)) {
                 is String -> output.add(substitute(item, values))
                 is JSONObject -> {
-                    if (!isAllowedPlatformNeutral(item.optJSONArray("rules"))) continue
+                    if (!isAllowed(item.optJSONArray("rules"), emptyMap())) continue
                     when (val value = item.opt("value")) {
                         is String -> output.add(substitute(value, values))
                         is JSONArray -> for (j in 0 until value.length()) {
@@ -161,5 +161,4 @@ internal object JavaLaunchPlan {
         values.forEach { (key, value) -> result = result.replace(key, value) }
         return result
     }
-}
 }
