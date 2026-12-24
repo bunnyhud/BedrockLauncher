@@ -118,14 +118,13 @@ object JavaRuntimeManager {
 
     private fun archMatchesDevice(runtimeArch: String): Boolean {
         val normalized = runtimeArch.lowercase(Locale.ROOT)
-        return Build.SUPPORTED_ABIS.any { abi ->
-            when {
-                abi.contains("arm64") -> normalized in setOf("aarch64", "arm64")
-                abi.contains("armeabi") -> normalized in setOf("arm", "arm32", "aarch32")
-                abi.contains("x86_64") -> normalized in setOf("x86_64", "amd64")
-                abi == "x86" -> normalized in setOf("x86", "i386", "i686")
-                else -> false
-            }
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: return false
+        return when {
+            abi.contains("arm64") -> normalized in setOf("aarch64", "arm64")
+            abi.contains("armeabi") -> normalized in setOf("arm", "arm32", "aarch32")
+            abi.contains("x86_64") -> normalized in setOf("x86_64", "amd64")
+            abi == "x86" -> normalized in setOf("x86", "i386", "i686")
+            else -> false
         }
     }
 }
