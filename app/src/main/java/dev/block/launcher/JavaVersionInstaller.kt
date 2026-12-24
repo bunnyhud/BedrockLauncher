@@ -22,7 +22,10 @@ internal object JavaVersionInstaller {
     fun install(versionId: String, metadataText: String, versionsRoot: File): Result {
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid version id" }
         val metadata = JSONObject(metadataText)
+        val metadataId = metadata.optString("id")
+        require(metadataId.isBlank() || metadataId == versionId) { "Version metadata ID does not match selection" }
         val versionDir = File(versionsRoot, versionId).apply { mkdirs() }
+        File(versionDir, "install.complete").delete()
         File(versionDir, "version.json").writeText(metadataText)
 
         val downloads = metadata.optJSONObject("downloads")
@@ -84,6 +87,9 @@ internal object JavaVersionInstaller {
             }
         }
 
+        File(versionDir, "install.complete").writeText(
+            "version=$versionId\nclientSha1=${client.optString("sha1")}\ncompletedAt=${System.currentTimeMillis()}\n"
+        )
         return Result(clientBytes, libraryCount, assetCount, totalBytes)
     }
 

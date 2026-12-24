@@ -1120,8 +1120,15 @@ class MainActivity : Activity() {
         val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
-            val info = File(runtime, "runtime.properties").readText()
+            val properties = File(runtime, "runtime.properties").readLines()
+            val info = properties.filter { it.startsWith("architecture=") || it.startsWith("libjvm=") }.joinToString(" • ")
+            val javaRelative = properties.firstOrNull { it.startsWith("java=") }?.substringAfter("=")
             body.addView(text("• ${runtime.name}  —  $info", 10f, pale))
+            if (!javaRelative.isNullOrBlank() && javaRelative != "not-found") {
+                body.addView(action("▶  ПРОВЕРИТЬ JAVA RUNTIME • ${runtime.name}", false) {
+                    testJavaRuntime(runtime, javaRelative)
+                }, LinearLayout.LayoutParams(-1, dp(36)))
+            }
         }
         body.addView(action("ОТКРЫТЬ ПАПКУ JAVA-ФАЙЛОВ") {
             val dir = File(filesDir, "java_versions").apply { mkdirs() }
@@ -1149,7 +1156,7 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(7), dp(10), dp(7))
             }
             val jar = File(filesDir, "java_versions/$id/client.jar")
-            val installed = jar.isFile
+            val installed = File(filesDir, "java_versions/$id/install.complete").isFile && jar.isFile
             row.addView(text(id, 14f, Color.WHITE, true))
             row.addView(text("${type.uppercase()} • ${item.optString("releaseTime", "").take(10)}", 9f, muted))
             row.addView(text(
@@ -1451,7 +1458,7 @@ class MainActivity : Activity() {
                             val entry = zip.nextEntry ?: break
                             entries++
                             require(entries <= 20000) { "В архиве слишком много файлов" }
-                            val normalized = entry.name.replace('\\', '/')
+                            val normalized = entry.name.replace('\\', '/').trimEnd('/')
                             require(normalized.isNotBlank() && !normalized.startsWith('/') &&
                                 normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
                                 "Небезопасный путь в ZIP"
@@ -1494,10 +1501,13 @@ class MainActivity : Activity() {
                     "Нужен 64-битный ARM64 runtime (aarch64), найден другой формат/процессор"
                 }
                 val javaBin = runtimeDir.walkTopDown().firstOrNull { it.isFile && it.name == "java" && it.parentFile?.name == "bin" }
-                javaBin?.setExecutable(true, true)
+                    ?: error("В архиве не найден исполняемый файл bin/java")
+                require(javaBin.setExecutable(true, true) || javaBin.canExecute()) {
+                    "Не удалось подготовить bin/java к запуску"
+                }
                 File(runtimeDir, "runtime.properties").writeText(
                     "architecture=aarch64\nlibjvm=${jvm.relativeTo(runtimeDir).invariantSeparatorsPath}\n" +
-                    "java=${javaBin?.relativeTo(runtimeDir)?.invariantSeparatorsPath ?: "not-found"}\n"
+                    "java=${javaBin.relativeTo(runtimeDir).invariantSeparatorsPath}\n"
                 )
                 runOnUiThread {
                     busy = false
@@ -1510,6 +1520,49 @@ class MainActivity : Activity() {
                     busy = false
                     toast("Runtime не импортирован: ${e.message ?: "ошибка архива"}")
                 }
+            }
+        }.start()
+    }
+
+    private fun testJavaRuntime(runtime: File, javaRelativePath: String) {
+        val javaBin = try { File(runtime, javaRelativePath).canonicalFile } catch (_: Exception) {
+            toast("Некорректный путь к Java Runtime"); return
+        }
+        if (!javaBin.path.startsWith(runtime.canonicalPath + File.separator) || !javaBin.isFile) {
+            toast("Файл Java Runtime не найден"); return
+        }
+        toast("Проверяем запуск Java Runtime…")
+        Thread {
+            var process: Process? = null
+            try {
+                val libraryDirs = runtime.walkTopDown()
+                    .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
+                    .take(40).map { it.absolutePath }.toList()
+                val loaderPath = (libraryDirs + javaBin.parentFile.absolutePath).distinct().joinToString(":")
+                process = ProcessBuilder(javaBin.absolutePath, "-version")
+                    .directory(runtime)
+                    .redirectErrorStream(true)
+                    .apply {
+                        environment()["JAVA_HOME"] = runtime.absolutePath
+                        environment()["LD_LIBRARY_PATH"] = loaderPath
+                        environment()["TMPDIR"] = cacheDir.absolutePath
+                    }.start()
+                val completed = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+                if (!completed) {
+                    process.destroyForcibly()
+                    error("Java Runtime не ответил за 20 секунд")
+                }
+                val output = process.inputStream.bufferedReader().use { it.readText() }.take(6000)
+                val code = process.exitValue()
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle(if (code == 0) "JAVA RUNTIME: OK" else "JAVA RUNTIME: ОШИБКА")
+                        .setMessage((if (code == 0) "Runtime запустился. Это проверка Java, не запуск Minecraft.\n\n" else "Код завершения: $code\n\n") + output)
+                        .setPositiveButton("ЗАКРЫТЬ", null).show()
+                }
+            } catch (e: Exception) {
+                try { process?.destroyForcibly() } catch (_: Exception) {}
+                runOnUiThread { toast("Не удалось запустить Runtime: ${e.message ?: "ошибка"}") }
             }
         }.start()
     }
