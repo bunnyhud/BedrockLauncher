@@ -7,10 +7,11 @@ permissions:
   contents: read
 concurrency:
   group: nexora-bedrock-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
