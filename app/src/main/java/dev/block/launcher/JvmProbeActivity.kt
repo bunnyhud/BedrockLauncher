@@ -139,7 +139,10 @@ class JvmProbeActivity : Activity() {
                 result.text = output + "\n\nЭто изолированный тест создания JVM, не запуск Minecraft."
                 result.setTextColor(if (output.startsWith("JVM CREATE: SUCCESS"))
                     Color.rgb(110, 230, 160) else Color.rgb(255, 170, 110))
-                jliButton.isEnabled = true
+                jliButton.isEnabled = !output.contains("DestroyJavaVM returned")
+                if (!jliButton.isEnabled) {
+                    result.append("\nJLI test is disabled because the embedded VM did not shut down cleanly.")
+                }
             }
         }.start()
     }
