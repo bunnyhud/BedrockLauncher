@@ -2059,8 +2059,9 @@ class MainActivity : Activity() {
         toast("Проверяем запуск Java Runtime…")
         Thread {
             var process: Process? = null
+            var jliProbe = "JLI/JVM: диагностика не запускалась"
             try {
-                val jliProbe = try {
+                jliProbe = try {
                     val properties = File(runtime, "runtime.properties").takeIf { it.isFile }?.readLines().orEmpty()
                     val jliRelative = properties.firstOrNull { it.startsWith("libjli=") }?.substringAfter("=")?.trim().orEmpty()
                     val jvmRelative = properties.firstOrNull { it.startsWith("libjvm=") }?.substringAfter("=")?.trim().orEmpty()
@@ -2108,7 +2109,12 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 try { process?.destroyForcibly() } catch (_: Exception) {}
-                runOnUiThread { toast("Не удалось запустить Runtime: ${e.message ?: "ошибка"}") }
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("JAVA RUNTIME: ОШИБКА")
+                        .setMessage(jliProbe + "\\n\\nНе удалось выполнить java -version: ${e.message ?: "ошибка"}")
+                        .setPositiveButton("ЗАКРЫТЬ", null).show()
+                }
             }
         }.start()
     }
