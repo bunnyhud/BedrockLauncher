@@ -1109,13 +1109,13 @@ class MainActivity : Activity() {
         body.addView(action("↻  ОБНОВИТЬ ПОЛНЫЙ СПИСОК ВЕРСИЙ", true) {
             loadOfficialJavaVersions(status, results)
         }, LinearLayout.LayoutParams(-1, dp(43)))
-        body.addView(action("＋  ИМПОРТИРОВАТЬ ANDROID JAVA RUNTIME (.ZIP)", true) {
+        body.addView(action("＋  ИМПОРТИРОВАТЬ ANDROID JAVA RUNTIME (.ZIP / .TAR.XZ)", true) {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/zip"
+                type = "*/*"
             }, 104)
         }, LinearLayout.LayoutParams(-1, dp(42)))
-        body.addView(text("Runtime должен быть собран именно для Android ARM64 (aarch64). Обычный Windows/Linux JRE не подойдёт. После импорта NEXORA проверит архитектуру libjvm.so.", 10f, muted))
+        body.addView(text("Поддерживаются ZIP и TAR.XZ с Android ARM64 (aarch64) Runtime. Обычный Windows/Linux JRE не подойдёт. Импортируй архив только из доверенного источника: NEXORA проверит архитектуру libjvm.so и наличие bin/java.", 10f, muted))
         val runtimeRoot = File(filesDir, "java_runtimes").apply { mkdirs() }
         val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
@@ -1449,38 +1449,63 @@ class MainActivity : Activity() {
                 val runtimeDir = File(root, safeName + "_" + System.currentTimeMillis())
                 destination = runtimeDir
                 require(runtimeDir.mkdirs()) { "Не удалось создать папку runtime" }
+                val archiveName = displayName.lowercase()
+                val isTarXz = archiveName.endsWith(".tar.xz")
+                require(isTarXz || archiveName.endsWith(".zip")) {
+                    "Выбери архив Android Runtime в формате .zip или .tar.xz"
+                }
                 var total = 0L
                 var entries = 0
+                fun extractEntry(entryName: String, isDirectory: Boolean, input: java.io.InputStream) {
+                    entries++
+                    require(entries <= 20000) { "В архиве слишком много файлов" }
+                    val normalized = entryName.replace('\\', '/').trimEnd('/')
+                    require(normalized.isNotBlank() && !normalized.startsWith('/') &&
+                        normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
+                        "Небезопасный путь в архиве"
+                    }
+                    val out = File(runtimeDir, normalized).canonicalFile
+                    require(out.path.startsWith(runtimeDir.canonicalPath + File.separator)) {
+                        "Путь выходит за пределы runtime"
+                    }
+                    if (isDirectory) {
+                        out.mkdirs()
+                    } else {
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { output ->
+                            val buffer = ByteArray(65536)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                require(total <= 1024L * 1024 * 1024) { "Runtime архив превышает 1 ГБ распакованных данных" }
+                                output.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                }
                 contentResolver.openInputStream(uri).use { raw ->
-                    requireNotNull(raw) { "Не удалось открыть ZIP" }
-                    java.util.zip.ZipInputStream(raw).use { zip ->
-                        while (true) {
-                            val entry = zip.nextEntry ?: break
-                            entries++
-                            require(entries <= 20000) { "В архиве слишком много файлов" }
-                            val normalized = entry.name.replace('\\', '/').trimEnd('/')
-                            require(normalized.isNotBlank() && !normalized.startsWith('/') &&
-                                normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
-                                "Небезопасный путь в ZIP"
-                            }
-                            val out = File(runtimeDir, normalized).canonicalFile
-                            require(out.path.startsWith(runtimeDir.canonicalPath + File.separator)) {
-                                "Путь выходит за пределы runtime"
-                            }
-                            if (entry.isDirectory) out.mkdirs() else {
-                                out.parentFile?.mkdirs()
-                                out.outputStream().use { output ->
-                                    val buffer = ByteArray(65536)
-                                    while (true) {
-                                        val n = zip.read(buffer)
-                                        if (n < 0) break
-                                        total += n
-                                        require(total <= 1024L * 1024 * 1024) { "Runtime ZIP превышает 1 ГБ распакованных данных" }
-                                        output.write(buffer, 0, n)
-                                    }
+                    requireNotNull(raw) { "Не удалось открыть архив" }
+                    if (isTarXz) {
+                        org.apache.commons.compress.archivers.tar.TarArchiveInputStream(
+                            org.tukaani.xz.XZInputStream(raw)
+                        ).use { tar ->
+                            while (true) {
+                                val entry = tar.nextTarEntry ?: break
+                                require(!entry.isSymbolicLink && !entry.isLink &&
+                                    (entry.isFile || entry.isDirectory)) {
+                                    "Архив содержит ссылку или неподдерживаемый тип файла"
                                 }
+                                extractEntry(entry.name, entry.isDirectory, tar)
                             }
-                            zip.closeEntry()
+                        }
+                    } else {
+                        java.util.zip.ZipInputStream(raw).use { zip ->
+                            while (true) {
+                                val entry = zip.nextEntry ?: break
+                                extractEntry(entry.name, entry.isDirectory, zip)
+                                zip.closeEntry()
+                            }
                         }
                     }
                 }
