@@ -1109,6 +1109,20 @@ class MainActivity : Activity() {
         body.addView(action("↻  ОБНОВИТЬ ПОЛНЫЙ СПИСОК ВЕРСИЙ", true) {
             loadOfficialJavaVersions(status, results)
         }, LinearLayout.LayoutParams(-1, dp(43)))
+        body.addView(action("＋  ИМПОРТИРОВАТЬ ANDROID JAVA RUNTIME (.ZIP)", true) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+            }, 104)
+        }, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(text("Runtime должен быть собран именно для Android ARM64 (aarch64). Обычный Windows/Linux JRE не подойдёт. После импорта NEXORA проверит архитектуру libjvm.so.", 10f, muted))
+        val runtimeRoot = File(filesDir, "java_runtimes").apply { mkdirs() }
+        val runtimes = runtimeRoot.listFiles()?.filter { it.isDirectory && File(it, "runtime.properties").isFile }.orEmpty()
+        body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
+        runtimes.forEach { runtime ->
+            val info = File(runtime, "runtime.properties").readText()
+            body.addView(text("• ${runtime.name}  —  $info", 10f, pale))
+        }
         body.addView(action("ОТКРЫТЬ ПАПКУ JAVA-ФАЙЛОВ") {
             val dir = File(filesDir, "java_versions").apply { mkdirs() }
             toast("Java-файлы хранятся во внутренней папке приложения: ${dir.name}")
@@ -1413,6 +1427,92 @@ class MainActivity : Activity() {
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "image/png"))
         }, 100)
     }
+    private fun importJavaRuntime(uri: Uri) {
+        if (busy) { toast("Дождись завершения текущей операции"); return }
+        busy = true
+        Thread {
+            var destination: File? = null
+            try {
+                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: "android-runtime.zip"
+                val safeName = displayName.substringBeforeLast('.', displayName)
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_").take(50).ifBlank { "runtime" }
+                val root = File(filesDir, "java_runtimes").apply { mkdirs() }
+                destination = File(root, safeName + "_" + System.currentTimeMillis())
+                require(destination.mkdirs()) { "Не удалось создать папку runtime" }
+                var total = 0L
+                var entries = 0
+                contentResolver.openInputStream(uri).use { raw ->
+                    requireNotNull(raw) { "Не удалось открыть ZIP" }
+                    java.util.zip.ZipInputStream(raw).use { zip ->
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            entries++
+                            require(entries <= 20000) { "В архиве слишком много файлов" }
+                            val normalized = entry.name.replace('\\', '/')
+                            require(normalized.isNotBlank() && !normalized.startsWith('/') &&
+                                normalized.split('/').none { it == ".." || it == "." || it.isBlank() }) {
+                                "Небезопасный путь в ZIP"
+                            }
+                            val out = File(destination, normalized).canonicalFile
+                            require(out.path.startsWith(destination.canonicalPath + File.separator)) {
+                                "Путь выходит за пределы runtime"
+                            }
+                            if (entry.isDirectory) out.mkdirs() else {
+                                out.parentFile?.mkdirs()
+                                out.outputStream().use { output ->
+                                    val buffer = ByteArray(65536)
+                                    while (true) {
+                                        val n = zip.read(buffer)
+                                        if (n < 0) break
+                                        total += n
+                                        require(total <= 1024L * 1024 * 1024) { "Runtime ZIP превышает 1 ГБ распакованных данных" }
+                                        output.write(buffer, 0, n)
+                                    }
+                                }
+                            }
+                            zip.closeEntry()
+                        }
+                    }
+                }
+                val jvm = destination.walkTopDown().firstOrNull {
+                    it.isFile && it.name == "libjvm.so" &&
+                        (it.parentFile?.name == "server" || it.parentFile?.parentFile?.name == "aarch64")
+                } ?: error("В архиве не найден libjvm.so Android Runtime")
+                val header = ByteArray(20)
+                jvm.inputStream().use { input ->
+                    require(input.read(header) == header.size) { "Повреждён libjvm.so" }
+                }
+                require(header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
+                    header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()) {
+                    "libjvm.so не является ELF-библиотекой"
+                }
+                val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+                require(header[4] == 2.toByte() && machine == 183) {
+                    "Нужен 64-битный ARM64 runtime (aarch64), найден другой формат/процессор"
+                }
+                val javaBin = destination.walkTopDown().firstOrNull { it.isFile && it.name == "java" && it.parentFile?.name == "bin" }
+                javaBin?.setExecutable(true, true)
+                File(destination, "runtime.properties").writeText(
+                    "architecture=aarch64\nlibjvm=${jvm.relativeTo(destination).invariantSeparatorsPath}\n" +
+                    "java=${javaBin?.relativeTo(destination)?.invariantSeparatorsPath ?: "not-found"}\n"
+                )
+                runOnUiThread {
+                    busy = false
+                    toast("Android ARM64 Runtime импортирован и проверен: ${destination.name}")
+                    render()
+                }
+            } catch (e: Exception) {
+                destination?.deleteRecursively()
+                runOnUiThread {
+                    busy = false
+                    toast("Runtime не импортирован: ${e.message ?: "ошибка архива"}")
+                }
+            }
+        }.start()
+    }
+
     private fun importedFiles(): List<File> =
         File(filesDir, "library").apply { mkdirs() }.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
     private fun confirmDelete(file: File) {
@@ -1471,6 +1571,11 @@ class MainActivity : Activity() {
     @Deprecated("Platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 104 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            importJavaRuntime(uri)
+            return
+        }
         if (requestCode == 103 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             writeProfileZip(uri, activeProfileName())
