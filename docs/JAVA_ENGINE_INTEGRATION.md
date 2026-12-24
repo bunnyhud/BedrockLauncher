@@ -30,7 +30,9 @@ No FCL APK binaries or proprietary signing material are copied by this integrati
 - The importer reads OpenJDK `release` metadata, checks the runtime CPU architecture against the device ABI, requires `release` and `bin/java`, and extracts into `files/java_runtimes`.
 - Extraction rejects absolute paths and traversal, checks relative symlink targets remain inside the runtime directory, enforces a 1 GiB unpacked-size ceiling and a 100,000-entry ceiling, and restores executable bits from archive metadata.
 - Runtime replacement is transactional: an existing installation is moved aside and restored if the new runtime cannot be installed.
-- Added a Java tab panel to import and list installed runtimes.
+- Added a Java tab panel to import, list and remove installed runtimes.
+- Added a persistent Java settings page for graphics preferences, memory allocation and custom JVM arguments. These values are stored but are not yet applied to a running game.
+- Added a reader for Mojang’s official version manifest, listing Release and Snapshot entries and fetching per-version metadata from `piston-meta.mojang.com`. The selected version is saved; the client JAR URL can be copied, but the game files are not downloaded or launched yet.
 - Added Commons Compress and XZ support, and enabled pull-request APK builds in GitHub Actions.
 
 This is a runtime-management foundation only; it does not yet execute the imported JVM or launch Minecraft.
