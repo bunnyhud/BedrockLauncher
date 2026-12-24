@@ -990,6 +990,14 @@ class MainActivity : Activity() {
                 if (launchable) "СОСТОЯНИЕ: ГОТОВА К ЗАПУСКУ ИЗ NEXORA" else "СОСТОЯНИЕ: НЕ НАЙДЕНА ТОЧКА ЗАПУСКА",
                 10f, if (launchable) green else Color.rgb(255, 190, 100), true
             ))
+            val launchPrefs = getSharedPreferences("bedrock_versions", MODE_PRIVATE)
+            val lastLaunch = launchPrefs.getLong("last_launch", 0L)
+            val launchCount = launchPrefs.getInt("launch_count", 0)
+            if (launchCount > 0) {
+                val lastText = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(lastLaunch))
+                panel.addView(text("ЗАПУСКОВ ИЗ NEXORA: $launchCount  •  ПОСЛЕДНИЙ: $lastText", 9f, muted))
+            }
         }
         card(panel)
 
