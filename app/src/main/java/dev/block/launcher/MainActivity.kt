@@ -2055,6 +2055,19 @@ class MainActivity : Activity() {
         if (!javaBin.path.startsWith(runtime.canonicalPath + File.separator) || !javaBin.isFile) {
             toast("Файл Java Runtime не найден"); return
         }
+        val jliProbe = try {
+            val jliRelative = File(runtime, "runtime.properties").takeIf { it.isFile }
+                ?.readLines()?.firstOrNull { it.startsWith("libjli=") }?.substringAfter("=")?.trim().orEmpty()
+            val jliFile = if (jliRelative.isNotBlank()) File(runtime, jliRelative).canonicalFile
+                else runtime.walkTopDown().firstOrNull { it.isFile && it.name == "libjli.so" }?.canonicalFile
+            if (jliFile == null || !jliFile.path.startsWith(runtime.canonicalPath + File.separator)) {
+                "JLI: библиотека не найдена в выбранном Runtime"
+            } else {
+                AndroidNativeWindowBridge().nativeProbeJli(jliFile.absolutePath)
+            }
+        } catch (e: Exception) {
+            "JLI: диагностика не выполнена: ${e.message ?: "ошибка"}"
+        }
         toast("Проверяем запуск Java Runtime…")
         Thread {
             var process: Process? = null
@@ -2083,7 +2096,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     android.app.AlertDialog.Builder(this)
                         .setTitle(if (code == 0) "JAVA RUNTIME: OK" else "JAVA RUNTIME: ОШИБКА")
-                        .setMessage((if (code == 0) "Runtime запустился. Это проверка Java, не запуск Minecraft.\n\n" else "Код завершения: $code\n\n") + output)
+                        .setMessage(jliProbe + "\n\n" + (if (code == 0) "Runtime запустился. Это проверка Java, не запуск Minecraft.\n\n" else "Код завершения: $code\n\n") + output)
                         .setPositiveButton("ЗАКРЫТЬ", null).show()
                 }
             } catch (e: Exception) {

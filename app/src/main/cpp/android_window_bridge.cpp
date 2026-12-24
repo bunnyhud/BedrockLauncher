@@ -6,6 +6,8 @@
 #include <GLES2/gl2.h>
 #include <mutex>
 #include <cstdio>
+#include <dlfcn.h>
+#include <string>
 
 namespace {
 constexpr const char* kTag = "NexoraWindow";
@@ -157,4 +159,37 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
         __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", message);
     }
     return toJavaString(env, message);
+}
+
+
+// Validate that an Android ARM64 JLI runtime can be loaded and exports JLI_Launch.
+// This is a loader diagnostic only; it does not start the JVM.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeJli(
+    JNIEnv* env, jobject /* thiz */, jstring libraryPath) {
+    if (libraryPath == nullptr) return toJavaString(env, "JLI: library path is missing");
+    const char* rawPath = env->GetStringUTFChars(libraryPath, nullptr);
+    if (rawPath == nullptr) return toJavaString(env, "JLI: could not read library path");
+    const std::string path(rawPath);
+    env->ReleaseStringUTFChars(libraryPath, rawPath);
+    if (path.empty() || path.front() != '/' || path.size() < 10 ||
+        path.compare(path.size() - 10, 10, "libjli.so") != 0) {
+        return toJavaString(env, "JLI: expected an absolute path ending in libjli.so");
+    }
+    dlerror();
+    void* handle = dlopen(path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    if (handle == nullptr) {
+        const char* error = dlerror();
+        char message[512];
+        std::snprintf(message, sizeof(message), "JLI: dlopen failed: %s", error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+    dlerror();
+    void* launchSymbol = dlsym(handle, "JLI_Launch");
+    const char* symbolError = dlerror();
+    const bool found = launchSymbol != nullptr && symbolError == nullptr;
+    dlclose(handle);
+    return toJavaString(env, found
+        ? "JLI: libjli.so loaded; JLI_Launch export found (JVM not started)"
+        : "JLI: library loaded but JLI_Launch export is missing");
 }
