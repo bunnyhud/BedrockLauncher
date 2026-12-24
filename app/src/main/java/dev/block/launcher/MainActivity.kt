@@ -1230,10 +1230,7 @@ class MainActivity : Activity() {
                 val selectedRuntimeName = runtimePrefs.getString("selected_runtime", "").orEmpty()
                 val selectedRuntime = File(filesDir, "java_runtimes/$selectedRuntimeName")
                 val runtimeProps = File(selectedRuntime, "runtime.properties")
-                val installedJava = if (runtimeProps.isFile) {
-                    runtimeProps.readLines().firstOrNull { it.startsWith("javaVersion=") }
-                        ?.substringAfter("=")?.substringBefore(".")?.toIntOrNull()
-                } else null
+                val installedJava = if (runtimeProps.isFile) runtimeJavaMajor(selectedRuntime) else null
                 val compatibility = when {
                     installedJava == null -> "Нужна Java $requiredJava • Runtime не выбран"
                     installedJava == requiredJava -> "✓ Java $installedJava подходит"
@@ -1282,8 +1279,14 @@ class MainActivity : Activity() {
             require(runtimeDir.path.startsWith(runtimeRoot.path + File.separator) && runtimeDir.isDirectory) {
                 "Выбранный Runtime не найден"
             }
-            val javaExecutable = File(runtimeDir, "bin/java")
-            require(javaExecutable.isFile) { "В Runtime отсутствует bin/java" }
+            val runtimeProperties = File(runtimeDir, "runtime.properties")
+            val javaRelative = runtimeProperties.readLines().firstOrNull { it.startsWith("java=") }
+                ?.substringAfter("=")?.trim().orEmpty()
+            require(javaRelative.isNotBlank()) { "В Runtime не указан путь к Java executable" }
+            val javaExecutable = File(runtimeDir, javaRelative).canonicalFile
+            require(javaExecutable.path.startsWith(runtimeDir.path + File.separator) && javaExecutable.isFile) {
+                "В Runtime отсутствует указанный Java executable"
+            }
             val requiredMajor = requiredJavaMajor(versionId)
             val actualMajor = runtimeJavaMajor(runtimeDir)
             if (requiredMajor != null) {

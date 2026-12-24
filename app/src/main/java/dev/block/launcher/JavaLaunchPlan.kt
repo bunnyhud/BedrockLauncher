@@ -30,8 +30,17 @@ internal object JavaLaunchPlan {
         val versionId = manifest.optString("id")
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid version id" }
 
-        require(runtimeDirectory.isDirectory && File(runtimeDirectory, "bin/java").isFile) {
-            "Selected Java Runtime is incomplete: bin/java is missing"
+        require(runtimeDirectory.isDirectory) { "Selected Java Runtime directory is missing" }
+        val runtimeRoot = runtimeDirectory.canonicalFile
+        val runtimeProperties = File(runtimeRoot, "runtime.properties")
+        val javaRelative = if (runtimeProperties.isFile) {
+            runtimeProperties.readLines().firstOrNull { it.startsWith("java=") }
+                ?.substringAfter("=")?.trim().orEmpty()
+        } else "bin/java"
+        require(javaRelative.isNotBlank()) { "Java executable path is missing from runtime.properties" }
+        val javaExecutable = File(runtimeRoot, javaRelative).canonicalFile
+        require(javaExecutable.path.startsWith(runtimeRoot.path + File.separator) && javaExecutable.isFile) {
+            "Selected Java Runtime is incomplete: configured Java executable is missing"
         }
 
         val librariesRoot = File(versionDir, "libraries").canonicalFile
@@ -50,7 +59,10 @@ internal object JavaLaunchPlan {
                 require(artifact.path.startsWith(librariesRoot.path + File.separator)) {
                     "Unsafe library path in version manifest"
                 }
-                if (artifact.isFile && artifact.extension.equals("jar", true)) classpath.add(artifact)
+                if (artifact.extension.equals("jar", true)) {
+                    require(artifact.isFile) { "Required Minecraft library is missing: $normalized" }
+                    classpath.add(artifact)
+                }
             }
         }
         val client = File(versionDir, "client.jar").canonicalFile
