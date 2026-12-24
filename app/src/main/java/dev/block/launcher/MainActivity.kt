@@ -2061,17 +2061,23 @@ class MainActivity : Activity() {
             var process: Process? = null
             try {
                 val jliProbe = try {
-                    val jliRelative = File(runtime, "runtime.properties").takeIf { it.isFile }
-                        ?.readLines()?.firstOrNull { it.startsWith("libjli=") }?.substringAfter("=")?.trim().orEmpty()
+                    val properties = File(runtime, "runtime.properties").takeIf { it.isFile }?.readLines().orEmpty()
+                    val jliRelative = properties.firstOrNull { it.startsWith("libjli=") }?.substringAfter("=")?.trim().orEmpty()
+                    val jvmRelative = properties.firstOrNull { it.startsWith("libjvm=") }?.substringAfter("=")?.trim().orEmpty()
                     val jliFile = if (jliRelative.isNotBlank()) File(runtime, jliRelative).canonicalFile
                         else runtime.walkTopDown().firstOrNull { it.isFile && it.name == "libjli.so" }?.canonicalFile
-                    if (jliFile == null || !jliFile.path.startsWith(runtime.canonicalPath + File.separator)) {
-                        "JLI: библиотека не найдена в выбранном Runtime"
+                    val jvmFile = if (jvmRelative.isNotBlank()) File(runtime, jvmRelative).canonicalFile
+                        else runtime.walkTopDown().firstOrNull { it.isFile && it.name == "libjvm.so" }?.canonicalFile
+                    val root = runtime.canonicalPath + File.separator
+                    if (jliFile == null || jvmFile == null ||
+                        !jliFile.path.startsWith(root) || jliFile.name != "libjli.so" ||
+                        !jvmFile.path.startsWith(root) || jvmFile.name != "libjvm.so") {
+                        "JLI/JVM: библиотеки не найдены или находятся вне выбранного Runtime"
                     } else {
-                        AndroidNativeWindowBridge().nativeProbeJli(jliFile.absolutePath)
+                        AndroidNativeWindowBridge().nativeProbeJvm(jliFile.absolutePath, jvmFile.absolutePath)
                     }
                 } catch (e: Exception) {
-                    "JLI: диагностика не выполнена: ${e.message ?: "ошибка"}"
+                    "JLI/JVM: диагностика не выполнена: ${e.message ?: "ошибка"}"
                 }
                 val libraryDirs = runtime.walkTopDown()
                     .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
