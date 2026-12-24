@@ -1220,6 +1220,7 @@ class MainActivity : Activity() {
                     } else {
                         startActivity(Intent(this, JvmProbeActivity::class.java).apply {
                             putExtra("runtime", runtime.canonicalPath)
+                            putExtra("java", javaRelative)
                             putExtra("jli", jli.absolutePath)
                             putExtra("jvm", jvm.absolutePath)
                         })
