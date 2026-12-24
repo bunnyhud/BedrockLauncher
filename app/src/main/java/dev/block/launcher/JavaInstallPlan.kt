@@ -91,7 +91,8 @@ internal object JavaInstallPlan {
         val uri = try { java.net.URI(value) } catch (_: Exception) { return false }
         if (uri.scheme != "https" || uri.userInfo != null) return false
         val host = uri.host?.lowercase() ?: return false
-        return host == "piston-data.mojang.com" ||
+        return host == "piston-meta.mojang.com" ||
+            host == "piston-data.mojang.com" ||
             host == "launcher.mojang.com" ||
             host == "resources.download.minecraft.net" ||
             host == "libraries.minecraft.net"
