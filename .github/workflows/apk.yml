@@ -84,7 +84,7 @@ jobs:
               while IFS= read -r dependency; do
                 test -n "$dependency" || continue
                 case "$dependency" in
-                  libc.so|libdl.so|libm.so|liblog.so|libandroid.so|libEGL.so|libGLESv2.so|libGLESv3.so|libz.so|libstdc++.so|libpthread.so|libutil.so|libjnigraphics.so|libnativewindow.so|libvulkan.so|libaaudio.so|libOpenSLES.so)
+                  libc.so|libdl.so|libm.so|liblog.so|libandroid.so|libEGL.so|libGLESv2.so|libGLESv3.so|libz.so|libstdc++.so|libpthread.so|libutil.so|libjnigraphics.so|libnativewindow.so|libvulkan.so|libaaudio.so|libOpenSLES.so|libc++_shared.so)
                     continue
                     ;;
                 esac
@@ -111,7 +111,8 @@ jobs:
           test -s /tmp/libnexora_window.so
           readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeCreateVmProbe$'
           readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe$'
-          echo "NEXORA isolated JNI_CreateJavaVM and JLI_Launch diagnostic entry points are exported."
+          unzip -l "$APK" | grep -Eq "lib/arm64-v8a/libc\+\+_shared\.so$"
+          echo "NEXORA JNI probes and the shared Android C++ runtime are packaged."
       - name: Verify packaged MobileGlues ELF
         run: |
           set -euo pipefail
