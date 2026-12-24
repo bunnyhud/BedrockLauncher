@@ -98,7 +98,7 @@ class JvmProbeActivity : Activity() {
             Thread {
                 val libraryDirs = runtimeRoot.walkTopDown()
                     .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
-                    .take(64).map { it.absolutePath }.toList()
+                    .map { it.absolutePath }.toList()
                 val nativePath = (libraryDirs + jli.parentFile.absolutePath + jvm.parentFile.absolutePath)
                     .distinct().joinToString(":")
                 val jliOutput = try {
@@ -110,7 +110,7 @@ class JvmProbeActivity : Activity() {
                     "JLI probe failed: ${error.javaClass.simpleName}: ${error.message}"
                 }
                 runOnUiThread {
-                    result.text = jliOutput + "\\n\\nJLI -version is a launcher smoke test, not Minecraft."
+                    result.text = jliOutput + "\n\nJLI -version is a launcher smoke test, not Minecraft."
                     jliButton.isEnabled = true
                 }
             }.start()
@@ -119,7 +119,7 @@ class JvmProbeActivity : Activity() {
         Thread {
             val libraryDirs = runtimeRoot.walkTopDown()
                 .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
-                .take(64).map { it.absolutePath }.toList()
+                .map { it.absolutePath }.toList()
             val libraryPath = (libraryDirs + jli.parentFile.absolutePath + jvm.parentFile.absolutePath)
                 .distinct().joinToString(":")
             val output = try {
