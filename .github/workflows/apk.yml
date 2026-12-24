@@ -79,7 +79,7 @@ jobs:
           for archive in app/src/main/assets/runtimes/jre*-android-arm64.tar.xz; do
             name="$(basename "$archive" .tar.xz)"
             root="/tmp/nexora-runtime-$name"
-            mapfile -t queue < <(find "$root" -type f \\( -name libjli.so -o -name libjvm.so \\) -print)
+            mapfile -t queue < <(find "$root" -type f \( -name libjli.so -o -name libjvm.so \) -print)
             test "${#queue[@]}" -ge 2
             declare -A visited=()
             while (("${#queue[@]}")); do
@@ -96,13 +96,13 @@ jobs:
                     continue
                     ;;
                 esac
-                dependency_path="$(find "$root" \\( -type f -o -type l \\) -name "$dependency" -print -quit)"
+                dependency_path="$(find "$root" \( -type f -o -type l \) -name "$dependency" -print -quit)"
                 if [[ -z "$dependency_path" ]]; then
                   echo "::error::$name is missing transitive runtime dependency $dependency required by $library"
                   exit 1
                 fi
                 queue+=("$dependency_path")
-              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \\[\\(.*\\)\\].*/\\1/p')
+              done < <(readelf -d "$library" | sed -n 's/.*Shared library: \[\(.*\)\].*/\\1/p')
             done
             echo "$name: recursive JLI/JVM dependency closure is bundled or provided by Android."
           done
