@@ -211,7 +211,7 @@ class MainActivity : Activity() {
             else "BEDROCK: не установлена • доступен официальный способ установки",
             10f, if (installedBedrock) green else Color.rgb(255, 190, 100), true
         ).apply { setPadding(0, dp(5), 0, dp(2)) })
-        body.addView(hero, LinearLayout.LayoutParams(-1, dp(142)).apply { bottomMargin = dp(8) })
+        body.addView(hero, LinearLayout.LayoutParams(-1, dp(100)).apply { bottomMargin = dp(5) })
 
         body.addView(text("ЧТО ЗАПУСТИТЬ?", 12f, muted, true))
         val modes = horizontal().apply {
@@ -229,7 +229,7 @@ class MainActivity : Activity() {
         modeButton("BEDROCK", "bedrock", modes)
         modeButton("JAVA", "java", modes)
         modeButton("ВСЁ СРАЗУ", "all", modes)
-        body.addView(modes, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(7) })
+        body.addView(modes, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(5) })
 
         val targetPanel = horizontal().apply {
             background = shape(Color.rgb(15, 32, 49), green, 13)
@@ -255,7 +255,7 @@ class MainActivity : Activity() {
                 render()
             }, LinearLayout.LayoutParams(dp(112), dp(42)))
         }
-        body.addView(targetPanel, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(7) })
+        body.addView(targetPanel, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(5) })
 
         val playRow = horizontal().apply { gravity = Gravity.CENTER }
         playRow.addView(action(
@@ -277,23 +277,23 @@ class MainActivity : Activity() {
             tab = if (activeTarget == "java") "JAVA ВЕРСИИ" else "ВЕРСИИ"
             render()
         }, LinearLayout.LayoutParams(dp(118), dp(48)))
-        body.addView(playRow, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
+        body.addView(playRow, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(5) })
 
         val shortcuts = horizontal().apply {
             background = shape(Color.rgb(13, 27, 43), border, 11)
             setPadding(dp(6), dp(5), dp(6), dp(5))
         }
         shortcuts.addView(action("МОДЫ") { tab = "ДОПОЛНЕНИЯ"; render() },
-            LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(4) })
+            LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(4) })
         shortcuts.addView(action("КАТАЛОГ") { tab = "КАТАЛОГ"; render() },
             LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(4) })
         shortcuts.addView(action("МОЯ БИБЛИОТЕКА") { tab = "СБОРКИ"; render() },
             LinearLayout.LayoutParams(0, dp(38), 1f))
         body.addView(shortcuts)
         body.addView(text(
-            "Bedrock сейчас запускается как официальное Android-приложение. Установка произвольных старых APK внутри NEXORA недоступна из-за подписи, лицензии и ограничений Android. Java-клиенты скачиваются в каталог NEXORA; полноценный встроенный запуск ещё в разработке.",
+            "Bedrock: официальный клиент Android. Java: версии скачиваются в NEXORA; встроенный запуск готовится.",
             9f, muted
-        ).apply { setPadding(dp(3), dp(6), dp(3), dp(2)) })
+        ).apply { maxLines = 2; setPadding(dp(3), dp(4), dp(3), 0) })
     }
 
     private fun musicPage() {
