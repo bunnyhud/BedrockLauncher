@@ -10,6 +10,20 @@ import java.io.File
  * Android graphics/native backend or Microsoft authentication is available.
  */
 internal object JavaLaunchPlan {
+    /**
+     * Identity must come from the supported Microsoft/Xbox/Minecraft sign-in flow.
+     * The launcher intentionally has no offline/cracked identity fallback.
+     */
+    data class LaunchIdentity(
+        val playerName: String,
+        val uuid: String,
+        val accessToken: String,
+        val userType: String = "msa",
+        val userProperties: String = "{}",
+        val clientId: String = "",
+        val xuid: String = ""
+    )
+
     data class Plan(
         val versionId: String,
         val javaExecutable: File,
@@ -22,17 +36,29 @@ internal object JavaLaunchPlan {
         val assetIndex: String,
         val assetsDirectory: File,
         val nativesDirectory: File,
-        val workingDirectory: File
+        val workingDirectory: File,
+        val identity: LaunchIdentity?
     ) {
-        /** Ordered argv for a future Android-compatible JVM process host. */
-        fun commandLine(): List<String> =
-            listOf(javaExecutable.absolutePath) + jvmArguments + mainClass + gameArguments
+        val authenticationRequired: Boolean
+            get() = identity == null
+
+        /**
+         * Produces argv only after a real authenticated identity is supplied.
+         * A launch plan without Microsoft authentication is inspection-only.
+         */
+        fun commandLine(): List<String> {
+            require(identity != null) {
+                "Microsoft authentication is required before Minecraft can be launched"
+            }
+            return listOf(javaExecutable.absolutePath) + jvmArguments + mainClass + gameArguments
+        }
     }
 
     fun create(
         versionDir: File,
         workingDirectory: File,
         runtimeDirectory: File,
+        identity: LaunchIdentity? = null,
         features: Map<String, Boolean> = emptyMap(),
         resolutionWidth: Int = 1280,
         resolutionHeight: Int = 720
@@ -129,6 +155,25 @@ internal object JavaLaunchPlan {
         require(loggingConfig == null || loggingConfig.isFile) {
             "Mojang logging configuration is missing; reinstall this version"
         }
+        if (identity != null) {
+            require(identity.playerName.matches(Regex("[A-Za-z0-9_]{1,16}"))) {
+                "Invalid Minecraft player name from authenticated profile"
+            }
+            require(identity.uuid.matches(Regex("[0-9a-fA-F]{32}"))) {
+                "Invalid Minecraft UUID from authenticated profile"
+            }
+            require(identity.accessToken.isNotBlank() && identity.accessToken.length <= 8192) {
+                "Missing or invalid Minecraft access token"
+            }
+            require(identity.userType == "msa") {
+                "Only the supported Microsoft account identity type is accepted"
+            }
+            require(identity.userProperties.length <= 65536) {
+                "Minecraft user properties exceed the allowed size"
+            }
+            JSONObject(identity.userProperties)
+        }
+
         val substitutions = mapOf(
             "\${natives_directory}" to nativesDirectory.absolutePath,
             "\${launcher_name}" to "NEXORA",
@@ -142,13 +187,13 @@ internal object JavaLaunchPlan {
             "\${version_name}" to versionId,
             "\${version_type}" to manifest.optString("type", "release"),
             "\${path}" to (loggingConfig?.absolutePath ?: ""),
-            "\${auth_player_name}" to "Player",
-            "\${auth_uuid}" to "00000000-0000-0000-0000-000000000000",
-            "\${auth_access_token}" to "0",
-            "\${user_type}" to "legacy",
-            "\${user_properties}" to "{}",
-            "\${clientid}" to "",
-            "\${auth_xuid}" to "",
+            "\${auth_player_name}" to identity?.playerName.orEmpty(),
+            "\${auth_uuid}" to identity?.uuid.orEmpty(),
+            "\${auth_access_token}" to identity?.accessToken.orEmpty(),
+            "\${user_type}" to identity?.userType.orEmpty(),
+            "\${user_properties}" to identity?.userProperties ?: "{}",
+            "\${clientid}" to identity?.clientId.orEmpty(),
+            "\${auth_xuid}" to identity?.xuid.orEmpty(),
             "\${resolution_width}" to resolutionWidth.toString(),
             "\${resolution_height}" to resolutionHeight.toString()
         )
@@ -166,7 +211,7 @@ internal object JavaLaunchPlan {
         val mainClass = manifest.optString("mainClass")
         require(mainClass.matches(Regex("[A-Za-z0-9_.$]+"))) { "Invalid or missing main class" }
         return Plan(versionId, javaExecutable, jliLibrary, jvmLibrary, mainClass, classpath, jvm, game, assetIndex,
-            assetsDirectory, nativesDirectory, workingDirectory)
+            assetsDirectory, nativesDirectory, workingDirectory, identity)
     }
 
     /** Evaluate ordered Mojang rules for Android's Linux host environment. */
