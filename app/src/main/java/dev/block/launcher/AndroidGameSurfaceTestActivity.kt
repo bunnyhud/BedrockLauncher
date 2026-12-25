@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -34,6 +35,9 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var height = 0
     @Volatile private var generation = 0
     @Volatile private var touchCount = 0
+    @Volatile private var keyEventCount = 0
+    @Volatile private var mouseEventCount = 0
+    @Volatile private var lastInput = "none"
     @Volatile private var frameCount = 0
     @Volatile private var lastPost = "not attempted"
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -83,7 +87,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         val footer = TextView(this).apply {
-            text = "BUFFER QUEUE TEST • Коснись области выше • НАЗАД — выход"
+            text = "SURFACE + INPUT TEST • Коснись области для фокуса • НАЗАД — выход"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(150, 190, 220))
@@ -97,6 +101,27 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         setContentView(root)
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::gameSurface.isInitialized && gameSurface.hasFocus()) {
+            keyEventCount++
+            lastInput = "key ${KeyEvent.keyCodeToString(event.keyCode)} " + if (event.action == KeyEvent.ACTION_DOWN) "DOWN" else "UP"
+            drawTestFrame(lastInput)
+            updateStatus("Hardware keyboard event received")
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { finish(); return true }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.source and android.view.InputDevice.SOURCE_MOUSE == android.view.InputDevice.SOURCE_MOUSE) {
+            mouseEventCount++
+            lastInput = "mouse ${MotionEvent.actionToString(event.actionMasked)} x=${event.x.toInt()} y=${event.y.toInt()} buttons=${event.buttonState}"
+            updateStatus("Hardware mouse event received")
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = holder.surface.isValid
         generation++
@@ -217,7 +242,10 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
             appendLine("EGL smoke test: $eglState")
             appendLine("Frames posted: $frameCount")
             appendLine("Last buffer: $lastPost")
-            append("Touch taps: $touchCount")
+            appendLine("Touch taps: $touchCount")
+            appendLine("Keyboard events: $keyEventCount")
+            appendLine("Mouse events: $mouseEventCount")
+            append("Last input: $lastInput")
         }
         runOnUiThread {
             if (!isFinishing && ::status.isInitialized) {
