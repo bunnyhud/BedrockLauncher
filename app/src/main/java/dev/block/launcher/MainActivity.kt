@@ -1591,7 +1591,7 @@ class MainActivity : Activity() {
         body.addView(action("ОТКРЫТЬ CURSEFORGE") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
         }, LinearLayout.LayoutParams(-1, dp(40)))
-        body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Установка Java runtime и запуск Java-игр требуют отдельного игрового окружения.", 10f, muted))
+        body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Android ARM64 Java Runtime уже встроен в NEXORA и доступен в менеджере версий. Полноценный запуск Minecraft Java пока готовится: ещё подключаются JVM host, Android-графика LWJGL/GLFW и авторизация.", 10f, muted))
     }
 
     private fun searchModrinth(term: String) {
