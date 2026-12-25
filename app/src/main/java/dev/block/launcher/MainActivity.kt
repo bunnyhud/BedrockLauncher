@@ -1669,7 +1669,7 @@ class MainActivity : Activity() {
 
 
     private fun settings() {
-        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.8.1")
+        addHeading("НАСТРОЙКИ", "NEXORA BEDROCK • 0.9.5")
         val prefs = getSharedPreferences("nexora_profile", MODE_PRIVATE)
         val profile = vertical()
         profile.addView(text("ПРОФИЛЬ ЛАУНЧЕРА", 15f, green, true))
