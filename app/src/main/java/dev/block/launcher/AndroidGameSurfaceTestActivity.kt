@@ -73,16 +73,28 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
         }
         gameSurface = SurfaceView(this).apply {
             setBackgroundColor(Color.rgb(12, 31, 48))
+            isFocusable = true
+            isFocusableInTouchMode = true
             holder.addCallback(this@AndroidGameSurfaceTestActivity)
-            setOnTouchListener { _, event ->
+            setOnTouchListener { view, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN ||
                     event.actionMasked == MotionEvent.ACTION_MOVE ||
                     event.actionMasked == MotionEvent.ACTION_UP) {
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN ||
-                        event.actionMasked == MotionEvent.ACTION_UP) touchCount++
-                    drawTestFrame("Touch: ${event.x.toInt()}, ${event.y.toInt()}")
-                    updateStatus("Touch input: ${MotionEvent.actionToString(event.actionMasked)}")
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_UP) touchCount++
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        view.requestFocus()
+                        if (android.os.Build.VERSION.SDK_INT >= 26) view.requestPointerCapture()
+                    }
+                    lastInput = "touch ${MotionEvent.actionToString(event.actionMasked)} @ ${event.x.toInt()},${event.y.toInt()}"
+                    drawTestFrame(lastInput)
+                    updateStatus("Touch input received")
                 }
+                true
+            }
+            setOnCapturedPointerListener { _, event ->
+                mouseEventCount++
+                lastInput = "captured mouse dx=${event.getAxisValue(MotionEvent.AXIS_RELATIVE_X).toInt()} dy=${event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y).toInt()} buttons=${event.buttonState}"
+                updateStatus("Captured relative mouse input received")
                 true
             }
         }
@@ -114,7 +126,7 @@ class AndroidGameSurfaceTestActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.source and android.view.InputDevice.SOURCE_MOUSE == android.view.InputDevice.SOURCE_MOUSE) {
+        if (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) {
             mouseEventCount++
             lastInput = "mouse ${MotionEvent.actionToString(event.actionMasked)} x=${event.x.toInt()} y=${event.y.toInt()} buttons=${event.buttonState}"
             updateStatus("Hardware mouse event received")
