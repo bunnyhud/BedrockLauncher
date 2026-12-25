@@ -1,53 +1,60 @@
 # NEXORA BEDROCK
 
-**Minecraft Bedrock content manager for Android** — landscape-first, Minecraft-inspired interface.
+**Единый Android-лаунчер и менеджер Minecraft Bedrock + Java Edition.** Интерфейс рассчитан на альбомную ориентацию и оформлен в voxel-стиле.
 
-## Version 0.7.0
-- NEXORA BEDROCK branding and custom voxel-inspired interface.
-- Java Edition section with live Modrinth search and latest-file download.
-- JAR files can be saved for Java modpacks; they are not installed or executed by the Android app.
-- Launcher-local nickname and skin selection preferences.
-- CurseForge catalog link; official API key required for integrated downloads.
-- Landscape Android interface with overview and content sections.
-- Local private library for imported .mcpack, .mcaddon, .mcworld, PNG skin files and ZIP archives.
-- Open supported imported files in the official Minecraft app using Android content URI permissions.
-- Launch installed Minecraft Bedrock.
-- File list, size information and deletion confirmation.
-- Secure HTTPS downloads of supported content files directly into the local library.
-- Persistent favorites for quick access to selected content.\n- Minecraft version detection and official Google Play update handoff.\n- No bundled Minecraft game files and no license circumvention.
+## Текущая версия: 0.9.5
 
-## Build APK
-GitHub Actions runs on every push and can also be started manually:
-1. Open **Actions**.
-2. Select **Build NEXORA BEDROCK APK**.
-3. Open the latest successful run.
-4. Download the **NEXORA-BEDROCK-debug-apk** artifact and extract the APK.
+### Bedrock Edition
+- Запуск уже установленной официальной Minecraft Bedrock.
+- Локальная библиотека для `.mcpack`, `.mcaddon`, `.mcworld`, PNG-скинов и ZIP.
+- Передача поддерживаемых файлов в официальное приложение Minecraft через Android content URI.
+- Каталог, поиск, избранное и загрузка поддерживаемых файлов по HTTPS.
+- Обнаружение установленной версии Minecraft и переход к официальному обновлению через Google Play.
+- Файловый список, размер и подтверждение удаления.
 
-The debug APK is intended for testing, not Play Store distribution.
+### Java Edition — подготовка игрового окружения
+- Полный официальный каталог Mojang release/snapshot.
+- Загрузка клиента, библиотек и игровых ресурсов с проверкой SHA-1.
+- Менеджер Android ARM64 OpenJDK Runtime: встроенные Java 17/21/25, загрузка Java 8/17/21/25 и импорт ZIP/TAR.XZ.
+- Проверка архитектуры ARM64, исполняемого файла, `libjli.so` и `libjvm.so`.
+- Автоматический подбор Runtime по версии Minecraft.
+- Формирование и проверка аргументов запуска, classpath и путей библиотек.
+- Каталог модов/ресурсов Modrinth с фильтрами по типу, загрузчику и версии; ссылки на CurseForge.
+- JAR-файлы сохраняются как контент; сами по себе они ещё не исполняются лаунчером.
 
-## Build locally
-Use JDK 17, Android SDK 35 and Gradle 8.9:
-`gradle --no-daemon :app:assembleDebug`
+### Графическая и нативная часть
+- ARM64 MobileGlues включён в сборку.
+- Отдельные тесты OpenGL ES, MobileGlues и Android Game Surface.
+- Диагностический JNI probe проверяет наличие экспортов JLI/JVM.
 
-Output: `app/build/outputs/apk/debug/app-debug.apk`.
+## Что ещё не готово
 
-## Current limitations
-This is an early content-manager build, not a standalone Minecraft distribution. Imported content is stored in the app's private library and handed to the official game; Android/Minecraft version behavior may vary. The app does not download Minecraft or install/downgrade arbitrary APK versions. Game updates are handled by the official store. Content downloads currently accept direct HTTPS file URLs and Modrinth API downloads; CurseForge API integration and ZIP extraction are planned next.
+NEXORA пока **не является полноценным Java-игровым рантаймом**: Java-установка и подготовка launch plan работают, но реальный запуск Minecraft Java ещё не подключён. Для него требуются проверенный in-process JVM host, Android-совместимый LWJGL/GLFW и ввод/рендеринг через Android Surface, а также поддерживаемая авторизация Microsoft. Успешная проверка библиотек или OpenGL сама по себе не означает, что Minecraft уже запускается.
 
-The APK size should grow from real features, assets and offline content—not meaningless padding.
+Bedrock запускает установленную официальную игру и передаёт ей импортированный контент; лаунчер не поставляет игровые файлы, не обходит лицензии и не устанавливает произвольные/пониженные APK-версии.
 
+Размер APK увеличивается за счёт реальных ARM64 runtime, нативных библиотек и функций, а не пустых файлов.
 
-## NEXORA 0.6.0
+## Сборка APK
 
-- Custom voxel-inspired landscape background and translucent glass panels.
-- Material Design buttons and a dark green visual theme.
-- Live search in content library tabs.
-- Persistent favorites, HTTPS downloads and Minecraft version detection.
+GitHub Actions запускает сборку при каждом push в `main` и вручную:
+1. Открой вкладку **Actions**.
+2. Выбери **Build NEXORA BEDROCK APK**.
+3. Открой успешный запуск.
+4. Скачай артефакт **NEXORA-BEDROCK-debug-apk** и извлеки APK.
 
+CI проверяет ARM64 runtime-библиотеки, нативные символы, MobileGlues и минимальный размер APK 50 MiB. Debug APK предназначен для тестирования, а не для публикации в Google Play.
 
-## NEXORA 0.7.0
+## Локальная сборка
 
-- Added a Java Edition tab with public Modrinth search and downloads.
-- Added launcher profile nickname and local skin selection.
-- Added JAR storage support and corrected literal newline rendering in navigation buttons.
-- CurseForge currently opens its catalog; direct API downloads require an authorized API key.
+Требуются JDK 17, Android SDK 36, NDK 27.3.13750724, CMake 3.22.1 и Gradle 8.11.1.
+
+```bash
+gradle --no-daemon :app:assembleDebug
+```
+
+Результат: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Лицензии
+
+Сведения о сторонних компонентах см. в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
