@@ -202,11 +202,21 @@ internal object JavaLaunchPlan {
         val jvm = arguments?.optJSONArray("jvm")?.let { resolveArguments(it, substitutions, features) }
             ?: listOf("-Djava.library.path=\${'$'}{natives_directory}", "-cp", "\${'$'}{classpath}")
                 .map { substitute(it, substitutions) }
+        // Legacy Mojang manifests do not contain the modern `arguments.game` array.
+        // Build equivalent arguments from authenticated substitutions; never inject
+        // placeholder/offline credentials into a launch plan.
         val game = arguments?.optJSONArray("game")?.let { resolveArguments(it, substitutions, features) }
-            ?: listOf("--username", "Player", "--version", versionId, "--gameDir",
-                workingDirectory.absolutePath, "--assetsDir", assetsDirectory.absolutePath,
-                "--assetIndex", assetIndex, "--uuid", "00000000-0000-0000-0000-000000000000",
-                "--accessToken", "0", "--userType", "legacy")
+            ?: listOf(
+                "--username", "${auth_player_name}",
+                "--version", versionId,
+                "--gameDir", workingDirectory.absolutePath,
+                "--assetsDir", assetsDirectory.absolutePath,
+                "--assetIndex", assetIndex,
+                "--uuid", "${auth_uuid}",
+                "--accessToken", "${auth_access_token}",
+                "--userType", "${user_type}",
+                "--userProperties", "${user_properties}"
+            ).map { substitute(it, substitutions) }
 
         val mainClass = manifest.optString("mainClass")
         require(mainClass.matches(Regex("[A-Za-z0-9_.$]+"))) { "Invalid or missing main class" }
