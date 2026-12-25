@@ -195,71 +195,83 @@ class MainActivity : Activity() {
         var mode = prefs.getString("launch_mode", "java") ?: "java"
         var activeTarget = prefs.getString("active_target", "java") ?: "java"
         val installedBedrock = packageManager.getLaunchIntentForPackage(game) != null
+        val wide = resources.configuration.screenWidthDp >= 700
+
+        val page = horizontal().apply {
+            gravity = Gravity.TOP
+        }
+        val mainColumn = vertical()
+        val sideColumn = vertical()
 
         val hero = vertical().apply {
             background = getDrawable(R.drawable.nexora_hero)
-            setPadding(dp(17), dp(13), dp(17), dp(12))
+            setPadding(dp(20), dp(17), dp(20), dp(16))
             elevation = dp(5).toFloat()
         }
-        hero.addView(text("NEXORA GAME HUB", 11f, green, true))
-        hero.addView(text("ТВОИ МИРЫ. ТВОЙ ВЫБОР.", 25f, Color.WHITE, true).apply {
-            setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.argb(120, 77, 166, 255))
+        hero.addView(text("NEXORA  /  GAME HUB", 10f, green, true))
+        hero.addView(text("ТВОЙ МИР.\nТВОИ ПРАВИЛА.", if (wide) 30f else 25f, Color.WHITE, true).apply {
+            setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.argb(110, 77, 166, 255))
+            setPadding(0, dp(5), 0, dp(4))
         })
-        hero.addView(text("Java Edition — главный приоритет разработки NEXORA", 11f, Color.rgb(218, 230, 243)))
+        hero.addView(text("ЕДИНЫЙ ЦЕНТР MINECRAFT JAVA И BEDROCK", 10f, Color.rgb(218, 230, 243), true))
         hero.addView(text(
-            if (installedBedrock) "BEDROCK: установлена • ${version() ?: "версия определяется"}"
-            else "BEDROCK: не установлена • доступен официальный способ установки",
-            10f, if (installedBedrock) green else Color.rgb(255, 190, 100), true
-        ).apply { setPadding(0, dp(5), 0, dp(2)) })
-        body.addView(hero, LinearLayout.LayoutParams(-1, dp(100)).apply { bottomMargin = dp(5) })
+            if (installedBedrock) "BEDROCK  •  УСТАНОВЛЕНА  •  ${version() ?: "ВЕРСИЯ ОПРЕДЕЛЯЕТСЯ"}"
+            else "BEDROCK  •  НЕ УСТАНОВЛЕНА  •  ДОСТУПЕН GOOGLE PLAY",
+            9f, if (installedBedrock) green else Color.rgb(255, 190, 100), true
+        ).apply { setPadding(0, dp(10), 0, 0) })
+        mainColumn.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
-        body.addView(text("ЧТО ЗАПУСТИТЬ?", 12f, muted, true))
+        mainColumn.addView(text("ВЫБЕРИ ИГРОВОЙ РЕЖИМ", 11f, muted, true).apply {
+            setPadding(dp(3), dp(2), 0, dp(5))
+        })
         val modes = horizontal().apply {
-            background = shape(Color.rgb(11, 24, 39), border, 12)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = shape(Color.rgb(9, 20, 34), border, 13)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
-        fun modeButton(label: String, value: String, parent: LinearLayout) {
-            parent.addView(action(label, mode == value) {
+        fun modeButton(label: String, value: String) {
+            modes.addView(action(label, mode == value) {
                 mode = value
                 if (mode != "all") activeTarget = mode
                 prefs.edit().putString("launch_mode", mode).putString("active_target", activeTarget).apply()
                 render()
-            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
+            }, LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+                leftMargin = dp(3); rightMargin = dp(3)
+            })
         }
-        modeButton("BEDROCK", "bedrock", modes)
-        modeButton("JAVA", "java", modes)
-        modeButton("ВСЁ СРАЗУ", "all", modes)
-        body.addView(modes, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(5) })
+        modeButton("BEDROCK", "bedrock")
+        modeButton("JAVA", "java")
+        modeButton("ВСЁ СРАЗУ", "all")
+        mainColumn.addView(modes, LinearLayout.LayoutParams(-1, dp(53)).apply { bottomMargin = dp(9) })
 
         val targetPanel = horizontal().apply {
-            background = shape(Color.rgb(15, 32, 49), green, 13)
-            setPadding(dp(9), dp(7), dp(9), dp(7))
+            background = shape(Color.rgb(13, 32, 50), green, 13)
+            setPadding(dp(12), dp(9), dp(10), dp(9))
             gravity = Gravity.CENTER_VERTICAL
         }
         val targetInfo = vertical()
         targetInfo.addView(text(
-            if (mode == "all") "РЕЖИМ: ОБЕ ИГРЫ" else "ВЫБРАНО: ${if (activeTarget == "java") "JAVA EDITION" else "BEDROCK EDITION"}",
-            12f, Color.WHITE, true
+            if (mode == "all") "АКТИВНЫЙ РЕЖИМ  •  ОБЕ ИГРЫ"
+            else "ВЫБРАНО  •  ${if (activeTarget == "java") "JAVA EDITION" else "BEDROCK EDITION"}",
+            11f, Color.WHITE, true
         ))
         targetInfo.addView(text(
-            if (mode == "all") "Стрелка переключает активную игру перед запуском."
-            else if (activeTarget == "java") "Java: сейчас NEXORA сосредоточена на подготовке полноценного игрового запуска."
-            else "Bedrock: запуск установленной официальной игры.",
+            if (activeTarget == "java") "JVM host, графика и Microsoft-вход готовятся."
+            else "Официальная установленная версия Minecraft.",
             9f, muted
         ))
         targetPanel.addView(targetInfo, LinearLayout.LayoutParams(0, -2, 1f))
         if (mode == "all") {
-            targetPanel.addView(action(if (activeTarget == "java") "JAVA  →" else "BEDROCK  →", false) {
+            targetPanel.addView(action(if (activeTarget == "java") "JAVA  →" else "BEDROCK  →") {
                 activeTarget = if (activeTarget == "java") "bedrock" else "java"
                 prefs.edit().putString("active_target", activeTarget).apply()
                 render()
-            }, LinearLayout.LayoutParams(dp(112), dp(42)))
+            }, LinearLayout.LayoutParams(dp(112), dp(40)))
         }
-        body.addView(targetPanel, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(5) })
+        mainColumn.addView(targetPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
         val playRow = horizontal().apply { gravity = Gravity.CENTER }
         playRow.addView(action(
-            if (activeTarget == "java") "▶  ЗАПУСТИТЬ JAVA" else "▶  ИГРАТЬ В BEDROCK",
+            if (activeTarget == "java") "▶  ПОДГОТОВИТЬ JAVA" else "▶  ИГРАТЬ В BEDROCK",
             true
         ) {
             if (activeTarget == "bedrock") {
@@ -268,32 +280,69 @@ class MainActivity : Activity() {
                     openMinecraftStore()
                 } else launchGame()
             } else {
-                toast("Java Edition — главный приоритет. Сейчас готовим JVM host, графику LWJGL и авторизацию; запуск ещё не готов.")
+                toast("Java Edition ещё готовится: необходимы JVM host, совместимая графика LWJGL и Microsoft-авторизация.")
                 tab = "JAVA ВЕРСИИ"
                 render()
             }
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-        playRow.addView(action("ВЕРСИИ  ⬇", false) {
+        }, LinearLayout.LayoutParams(0, dp(49), 1f).apply { rightMargin = dp(5) })
+        playRow.addView(action("ВЕРСИИ  ↗") {
             tab = if (activeTarget == "java") "JAVA ВЕРСИИ" else "ВЕРСИИ"
             render()
-        }, LinearLayout.LayoutParams(dp(118), dp(48)))
-        body.addView(playRow, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(5) })
+        }, LinearLayout.LayoutParams(dp(112), dp(49)))
+        mainColumn.addView(playRow, LinearLayout.LayoutParams(-1, dp(49)).apply { bottomMargin = dp(9) })
 
-        val shortcuts = horizontal().apply {
-            background = shape(Color.rgb(13, 27, 43), border, 11)
-            setPadding(dp(6), dp(5), dp(6), dp(5))
+        val profile = vertical().apply {
+            background = shape(Color.rgb(12, 27, 43), border, 13)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        shortcuts.addView(action("МОДЫ") { tab = "ДОПОЛНЕНИЯ"; render() },
-            LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(4) })
-        shortcuts.addView(action("КАТАЛОГ") { tab = "КАТАЛОГ"; render() },
-            LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(4) })
-        shortcuts.addView(action("МОЯ БИБЛИОТЕКА") { tab = "СБОРКИ"; render() },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        body.addView(shortcuts)
-        body.addView(text(
-            "JAVA FIRST: сначала полноценный запуск Minecraft Java. Bedrock и остальные функции — следующий этап.",
-            9f, muted
-        ).apply { maxLines = 2; setPadding(dp(3), dp(4), dp(3), 0) })
+        profile.addView(text("АКТИВНЫЙ ПРОФИЛЬ", 10f, muted, true))
+        profile.addView(text("◈  JAVA EDITION", 18f, Color.WHITE, true).apply {
+            setPadding(0, dp(6), 0, dp(2))
+        })
+        profile.addView(text("ANDROID  •  ARM64  •  ${if (activeTarget == "java") "В РАЗРАБОТКЕ" else "ГОТОВО К ВЫБОРУ"}", 9f,
+            if (activeTarget == "java") Color.rgb(255, 194, 104) else green, true))
+        sideColumn.addView(profile, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
+        val quick = vertical().apply {
+            background = shape(Color.rgb(12, 27, 43), border, 13)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+        }
+        quick.addView(text("БЫСТРЫЙ ДОСТУП", 10f, muted, true))
+        val quickRow1 = horizontal()
+        quickRow1.addView(action("ВЕРСИИ") { tab = if (activeTarget == "java") "JAVA ВЕРСИИ" else "ВЕРСИИ"; render() },
+            LinearLayout.LayoutParams(0, dp(39), 1f).apply { rightMargin = dp(4); topMargin = dp(8) })
+        quickRow1.addView(action("ДОПОЛНЕНИЯ") { tab = "ДОПОЛНЕНИЯ"; render() },
+            LinearLayout.LayoutParams(0, dp(39), 1f).apply { leftMargin = dp(4); topMargin = dp(8) })
+        quick.addView(quickRow1)
+        val quickRow2 = horizontal()
+        quickRow2.addView(action("БИБЛИОТЕКА") { tab = "СБОРКИ"; render() },
+            LinearLayout.LayoutParams(0, dp(39), 1f).apply { rightMargin = dp(4); topMargin = dp(6) })
+        quickRow2.addView(action("НАСТРОЙКИ") { tab = "НАСТРОЙКИ"; render() },
+            LinearLayout.LayoutParams(0, dp(39), 1f).apply { leftMargin = dp(4); topMargin = dp(6) })
+        quick.addView(quickRow2)
+        sideColumn.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
+        val roadmap = vertical().apply {
+            background = shape(Color.rgb(12, 27, 43), border, 13)
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+        }
+        roadmap.addView(text("JAVA FIRST", 10f, green, true))
+        roadmap.addView(text("Следующий этап — настоящий запуск Minecraft Java с авторизацией Microsoft и Android-графикой.", 10f, pale).apply {
+            setPadding(0, dp(5), 0, 0)
+        })
+        roadmap.addView(text("Bedrock и дополнительные возможности останутся доступны в своих разделах.", 9f, muted).apply {
+            setPadding(0, dp(5), 0, 0)
+        })
+        sideColumn.addView(roadmap)
+
+        if (wide) {
+            page.addView(mainColumn, LinearLayout.LayoutParams(0, -2, 1.55f).apply { rightMargin = dp(10) })
+            page.addView(sideColumn, LinearLayout.LayoutParams(0, -2, 0.85f))
+        } else {
+            mainColumn.addView(sideColumn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            page.addView(mainColumn, LinearLayout.LayoutParams(-1, -2))
+        }
+        body.addView(page, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun musicPage() {
