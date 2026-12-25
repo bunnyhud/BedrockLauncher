@@ -207,15 +207,15 @@ internal object JavaLaunchPlan {
         // placeholder/offline credentials into a launch plan.
         val game = arguments?.optJSONArray("game")?.let { resolveArguments(it, substitutions, features) }
             ?: listOf(
-                "--username", "${auth_player_name}",
+                "--username", "\${auth_player_name}",
                 "--version", versionId,
                 "--gameDir", workingDirectory.absolutePath,
                 "--assetsDir", assetsDirectory.absolutePath,
                 "--assetIndex", assetIndex,
-                "--uuid", "${auth_uuid}",
-                "--accessToken", "${auth_access_token}",
-                "--userType", "${user_type}",
-                "--userProperties", "${user_properties}"
+                "--uuid", "\${auth_uuid}",
+                "--accessToken", "\${auth_access_token}",
+                "--userType", "\${user_type}",
+                "--userProperties", "\${user_properties}"
             ).map { substitute(it, substitutions) }
 
         val mainClass = manifest.optString("mainClass")
