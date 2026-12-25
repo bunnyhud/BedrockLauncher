@@ -1,0 +1,56 @@
+name: NEXORA AUTODEV Free Queue Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 8 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexora-autodev-queue-check
+  cancel-in-progress: true
+
+jobs:
+  validate-queue:
+    name: Validate task queue (no AI / no code changes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate task queue
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path("autodev/tasks.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+
+          if not isinstance(data, dict) or data.get("version") != 1:
+              raise SystemExit("Queue must be an object with version: 1")
+          tasks = data.get("tasks")
+          if not isinstance(tasks, list):
+              raise SystemExit("Queue 'tasks' must be a list")
+
+          for index, task in enumerate(tasks):
+              if not isinstance(task, dict):
+                  raise SystemExit(f"Task {index} must be an object")
+              if not isinstance(task.get("id"), str) or not task["id"].strip():
+                  raise SystemExit(f"Task {index} needs a non-empty string id")
+              if not isinstance(task.get("title"), str) or not task["title"].strip():
+                  raise SystemExit(f"Task {index} needs a non-empty string title")
+              if task.get("status", "queued") not in {"queued", "blocked", "done"}:
+                  raise SystemExit(f"Task {index} has an unsupported status")
+
+          summary = f"## NEXORA AUTODEV — бесплатная проверка очереди\n\n"
+          summary += f"- Задач в очереди: **{len(tasks)}**\n"
+          summary += "- ИИ-модель не запускалась.\n"
+          summary += "- Код не изменялся; секреты и платные API не использовались.\n"
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(summary, encoding="utf-8")
+          print(f"Queue valid: {len(tasks)} task(s)")
+          PY
