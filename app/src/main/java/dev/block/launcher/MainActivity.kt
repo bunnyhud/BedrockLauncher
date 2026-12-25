@@ -192,8 +192,8 @@ class MainActivity : Activity() {
     }
     private fun overview() {
         val prefs = getSharedPreferences("nexora_launcher", MODE_PRIVATE)
-        var mode = prefs.getString("launch_mode", "bedrock") ?: "bedrock"
-        var activeTarget = prefs.getString("active_target", "bedrock") ?: "bedrock"
+        var mode = prefs.getString("launch_mode", "java") ?: "java"
+        var activeTarget = prefs.getString("active_target", "java") ?: "java"
         val installedBedrock = packageManager.getLaunchIntentForPackage(game) != null
 
         val hero = vertical().apply {
@@ -205,7 +205,7 @@ class MainActivity : Activity() {
         hero.addView(text("ТВОИ МИРЫ. ТВОЙ ВЫБОР.", 25f, Color.WHITE, true).apply {
             setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.argb(120, 77, 166, 255))
         })
-        hero.addView(text("Единая панель управления Minecraft Bedrock и Java Edition", 11f, Color.rgb(218, 230, 243)))
+        hero.addView(text("Java Edition — главный приоритет разработки NEXORA", 11f, Color.rgb(218, 230, 243)))
         hero.addView(text(
             if (installedBedrock) "BEDROCK: установлена • ${version() ?: "версия определяется"}"
             else "BEDROCK: не установлена • доступен официальный способ установки",
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         ))
         targetInfo.addView(text(
             if (mode == "all") "Стрелка переключает активную игру перед запуском."
-            else if (activeTarget == "java") "Java: установка версий доступна • игровой запуск ещё подключается."
+            else if (activeTarget == "java") "Java: сейчас NEXORA сосредоточена на подготовке полноценного игрового запуска."
             else "Bedrock: запуск установленной официальной игры.",
             9f, muted
         ))
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
                     openMinecraftStore()
                 } else launchGame()
             } else {
-                toast("Java-версия и Runtime подготавливаются. Встроенный игровой JVM/LWJGL запуск ещё не готов.")
+                toast("Java Edition — главный приоритет. Сейчас готовим JVM host, графику LWJGL и авторизацию; запуск ещё не готов.")
                 tab = "JAVA ВЕРСИИ"
                 render()
             }
@@ -291,7 +291,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(38), 1f))
         body.addView(shortcuts)
         body.addView(text(
-            "Bedrock: официальный клиент Android. Java: версии скачиваются в NEXORA; встроенный запуск готовится.",
+            "JAVA FIRST: сначала полноценный запуск Minecraft Java. Bedrock и остальные функции — следующий этап.",
             9f, muted
         ).apply { maxLines = 2; setPadding(dp(3), dp(4), dp(3), 0) })
     }
