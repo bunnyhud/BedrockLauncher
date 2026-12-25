@@ -25,6 +25,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           path = Path("autodev/tasks.json")
@@ -50,6 +51,6 @@ jobs:
           summary += f"- Задач в очереди: **{len(tasks)}**\n"
           summary += "- ИИ-модель не запускалась.\n"
           summary += "- Код не изменялся; секреты и платные API не использовались.\n"
-          Path("$GITHUB_STEP_SUMMARY").write_text(summary, encoding="utf-8")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(summary, encoding="utf-8")
           print(f"Queue valid: {len(tasks)} task(s)")
           PY
