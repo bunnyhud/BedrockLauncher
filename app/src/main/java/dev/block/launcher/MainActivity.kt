@@ -125,8 +125,9 @@ class MainActivity : Activity() {
                 leftMargin = dp(3); rightMargin = dp(3)
             })
         }
-        val more = action("ЕЩЁ  ▾") {
-            val popup = android.widget.PopupMenu(this, it)
+        lateinit var more: MaterialButton
+        more = action("ЕЩЁ  ▾") {
+            val popup = android.widget.PopupMenu(this, more)
             listOf(
                 "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "СЕРВЕРЫ",
                 "ИЗБРАННОЕ", "СБОРКИ", "ПРОФИЛИ", "JAVA", "МУЗЫКА"
