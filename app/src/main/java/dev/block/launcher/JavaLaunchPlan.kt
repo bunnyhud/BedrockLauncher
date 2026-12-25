@@ -191,7 +191,7 @@ internal object JavaLaunchPlan {
             "\${auth_uuid}" to identity?.uuid.orEmpty(),
             "\${auth_access_token}" to identity?.accessToken.orEmpty(),
             "\${user_type}" to identity?.userType.orEmpty(),
-            "\${user_properties}" to identity?.userProperties ?: "{}",
+            "\${user_properties}" to (identity?.userProperties ?: "{}"),
             "\${clientid}" to identity?.clientId.orEmpty(),
             "\${auth_xuid}" to identity?.xuid.orEmpty(),
             "\${resolution_width}" to resolutionWidth.toString(),
