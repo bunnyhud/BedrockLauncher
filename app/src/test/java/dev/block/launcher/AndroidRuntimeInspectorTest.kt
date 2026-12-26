@@ -102,10 +102,10 @@ class AndroidRuntimeInspectorTest {
         val root = createRuntime()
         try {
             File(root, "runtime.properties").writeText(
-                "java=bin/java\\n" +
-                    "libjli=lib/libjli.so\\n" +
-                    "libjvm=lib/libjvm.so\\n" +
-                    "javaVersion=21.0.2\\n"
+                "java=bin/java\n" +
+                    "libjli=lib/libjli.so\n" +
+                    "libjvm=lib/libjvm.so\n" +
+                    "javaVersion=21.0.2\n"
             )
             val report = AndroidRuntimeInspector.inspect(root)
             assertFalse(report.isReady)
