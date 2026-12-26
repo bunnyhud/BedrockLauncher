@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class AndroidRuntimeInspectorTest {
     private val temporaryFolder = TemporaryFolder()
@@ -16,7 +15,7 @@ class AndroidRuntimeInspectorTest {
         architecture: String = "aarch64",
         machine: Int = 183
     ): File {
-        val root = createTempDir(prefix = "nexora-runtime-test-")
+        val root = java.nio.file.Files.createTempDirectory("nexora-runtime-test-").toFile()
         val bin = File(root, "bin").apply { mkdirs() }
         val lib = File(root, "lib").apply { mkdirs() }
         File(bin, "java").writeText("runtime executable placeholder")
