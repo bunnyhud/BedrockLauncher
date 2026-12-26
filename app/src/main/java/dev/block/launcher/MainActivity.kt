@@ -147,7 +147,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), 0, dp(7), dp(3))
         }
         status.addView(text(
-            if (version() == null) "● BEDROCK НЕ ОБНАРУЖЕН" else "● BEDROCK ${version()}  •  NEXORA 0.9.7",
+            if (version() == null) "● BEDROCK НЕ ОБНАРУЖЕН" else "● BEDROCK ${version()}  •  NEXORA ${BuildConfig.VERSION_NAME}",
             9f, if (version() == null) Color.rgb(255, 190, 100) else green, true
         ))
         root.addView(status, LinearLayout.LayoutParams(-1, dp(22)))
