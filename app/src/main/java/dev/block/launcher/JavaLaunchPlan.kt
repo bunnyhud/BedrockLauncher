@@ -37,7 +37,9 @@ internal object JavaLaunchPlan {
         val assetsDirectory: File,
         val nativesDirectory: File,
         val workingDirectory: File,
-        val identity: LaunchIdentity?
+        val identity: LaunchIdentity?,
+        val requiredJavaMajor: Int?,
+        val runtimeJavaMajor: Int
     ) {
         val authenticationRequired: Boolean
             get() = identity == null
@@ -70,11 +72,20 @@ internal object JavaLaunchPlan {
         val manifestFile = File(versionDir, "version.json")
         require(manifestFile.isFile) { "Version manifest is missing" }
         val manifest = JSONObject(manifestFile.readText())
+        val requiredJavaMajor = manifest.optJSONObject("javaVersion")
+            ?.optInt("majorVersion", 0)
+            ?.takeIf { it in 1..100 }
         val versionId = manifest.optString("id")
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid version id" }
 
         require(runtimeDirectory.isDirectory) { "Selected Java Runtime directory is missing" }
         val runtimeRoot = runtimeDirectory.canonicalFile
+        val runtimeReport = AndroidRuntimeInspector.inspect(runtimeRoot)
+        require(runtimeReport.isReady) {
+            "Selected Java Runtime is not ready: " + runtimeReport.errors.joinToString("; ")
+        }
+        val runtimeJavaMajor = requireNotNull(runtimeReport.javaMajor)
+        JavaRuntimeCompatibility.requireCompatible(requiredJavaMajor, runtimeJavaMajor)
         val runtimeProperties = File(runtimeRoot, "runtime.properties")
         val javaRelative = if (runtimeProperties.isFile) {
             runtimeProperties.readLines().firstOrNull { it.startsWith("java=") }
@@ -221,7 +232,7 @@ internal object JavaLaunchPlan {
         val mainClass = manifest.optString("mainClass")
         require(mainClass.matches(Regex("[A-Za-z0-9_.$]+"))) { "Invalid or missing main class" }
         return Plan(versionId, javaExecutable, jliLibrary, jvmLibrary, mainClass, classpath, jvm, game, assetIndex,
-            assetsDirectory, nativesDirectory, workingDirectory, identity)
+            assetsDirectory, nativesDirectory, workingDirectory, identity, requiredJavaMajor, runtimeJavaMajor)
     }
 
     /** Evaluate ordered Mojang rules for Android's Linux host environment. */
