@@ -81,6 +81,9 @@ internal object AndroidRuntimeInspector {
                 !candidate.isFile || candidate.name != "java") {
                 errors += "Java executable is missing or outside the Runtime directory"
                 null
+            } else if (!isArm64Elf(candidate)) {
+                errors += "Java executable is not a valid Android ARM64 ELF binary"
+                null
             } else candidate
         }
 
