@@ -177,7 +177,7 @@ internal object JavaLaunchPlan {
         val substitutions = mapOf(
             "\${natives_directory}" to nativesDirectory.absolutePath,
             "\${launcher_name}" to "NEXORA",
-            "\${launcher_version}" to "0.9.7",
+            "\${launcher_version}" to BuildConfig.VERSION_NAME,
             "\${classpath}" to classpath.joinToString(File.pathSeparator) { it.absolutePath },
             "\${classpath_separator}" to File.pathSeparator,
             "\${library_directory}" to librariesRoot.absolutePath,
