@@ -76,7 +76,7 @@ internal object AndroidRuntimeInspector {
             errors += "Java executable path is missing"
             null
         } else {
-            val candidate = runCatching { File(root, javaRelative).canonicalFile }.getOrNull()
+            val candidate = runCatching { File(runtimeRoot, javaRelative).canonicalFile }.getOrNull()
             if (candidate == null || !candidate.path.startsWith(runtimeRoot.path + File.separator) ||
                 !candidate.isFile || candidate.name != "java") {
                 errors += "Java executable is missing or outside the Runtime directory"
