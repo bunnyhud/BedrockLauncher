@@ -18,7 +18,7 @@ class AndroidRuntimeInspectorTest {
         val root = java.nio.file.Files.createTempDirectory("nexora-runtime-test-").toFile()
         val bin = File(root, "bin").apply { mkdirs() }
         val lib = File(root, "lib").apply { mkdirs() }
-        File(bin, "java").writeText("runtime executable placeholder")
+        writeElf(File(bin, "java"), machine)
         writeElf(File(lib, "libjli.so"), machine)
         writeElf(File(lib, "libjvm.so"), machine)
         File(root, "runtime.properties").writeText(
