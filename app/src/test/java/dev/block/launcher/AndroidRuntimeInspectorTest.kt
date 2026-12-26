@@ -17,6 +17,7 @@ class AndroidRuntimeInspectorTest {
         val bin = File(root, "bin").apply { mkdirs() }
         val lib = File(root, "lib").apply { mkdirs() }
         writeElf(File(bin, "java"), machine)
+        File(bin, "java").setExecutable(true, true)
         writeElf(File(lib, "libjli.so"), machine)
         writeElf(File(lib, "libjvm.so"), machine)
         File(root, "runtime.properties").writeText(
@@ -91,6 +92,37 @@ class AndroidRuntimeInspectorTest {
             val report = AndroidRuntimeInspector.inspect(root)
             assertFalse(report.isReady)
             assertTrue(report.errors.any { it.contains("outside") })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsMissingArchitectureMetadata() {
+        val root = createRuntime()
+        try {
+            File(root, "runtime.properties").writeText(
+                "java=bin/java\\n" +
+                    "libjli=lib/libjli.so\\n" +
+                    "libjvm=lib/libjvm.so\\n" +
+                    "javaVersion=21.0.2\\n"
+            )
+            val report = AndroidRuntimeInspector.inspect(root)
+            assertFalse(report.isReady)
+            assertTrue(report.errors.contains("Runtime architecture metadata is missing"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsNonExecutableJavaBinary() {
+        val root = createRuntime()
+        try {
+            File(root, "bin/java").setExecutable(false, true)
+            val report = AndroidRuntimeInspector.inspect(root)
+            assertFalse(report.isReady)
+            assertTrue(report.errors.contains("Java executable does not have execute permission"))
         } finally {
             root.deleteRecursively()
         }
