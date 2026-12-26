@@ -4,7 +4,9 @@
 
 NEXORA can download/install Mojang Java client files, resolve a version manifest into an ordered launch plan, import ARM64 Android OpenJDK runtimes, run `java -version` where the device permits it, and probe the exports `JLI_Launch` and `JNI_CreateJavaVM`.
 
-The native probe is diagnostic only. It opens `libjli.so` and `libjvm.so`, checks symbols, closes the handles, and does **not** create a VM or start Minecraft. The EGL smoke test is also separate: it validates a short-lived Android EGL ES2 context, not GLFW, LWJGL, or Minecraft rendering.
+The native symbol probes are diagnostic only: they open `libjli.so` and `libjvm.so`, check exports, and close the handles. A separate experimental activity runs in an isolated Android process and calls `JNI_CreateJavaVM`, makes a small Java API call, then attempts `DestroyJavaVM`. It also offers a second, sequential `JLI_Launch(java -version)` smoke test after the first VM has been destroyed. These are JVM/runtime experiments only; neither launches Minecraft or proves that LWJGL, natives, authentication, or rendering work. The activity must remain isolated from the Android launcher process, and the JLI test must not run while the temporary embedded VM is alive.
+
+The EGL smoke test is also separate: it validates a short-lived Android EGL ES2 context, not GLFW, LWJGL, MobileGlues integration, or Minecraft rendering.
 
 ## JLI entry point
 
@@ -40,7 +42,9 @@ Before implementing the host:
 
 ## JVM and game lifecycle
 
-The host still needs explicit decisions and tests for:
+The current JNI experiment is not yet a production JVM host. In particular, its `JNI_CreateJavaVM` path and subsequent `dlclose`/VM teardown have not been proven stable across the bundled JRE builds and Android devices. The JLI smoke test currently passes only `java -version`; it does not yet accept a Minecraft launch plan, initialize Android-compatible AWT/GLFW, or own the game lifecycle.
+
+The production host still needs explicit decisions and tests for:
 
 - JVM library load order and all runtime dependencies, including libraries loaded later by the VM.
 - Runtime environment (`JAVA_HOME`, `HOME`, `TMPDIR`, locale, timezone, library paths, and runtime-specific variables).
@@ -63,6 +67,22 @@ The Android ARM64 runtime check must verify:
 - `libjli.so` and `libjvm.so` exist and are AArch64 ELF files.
 - `JLI_Launch` and `JNI_CreateJavaVM` are exported.
 - Dependency output for both libraries is non-empty and includes `DT_NEEDED` entries.
-- The APK is at least 50 MiB before it can be considered for delivery.
+- The APK contains the intended ARM64 runtime/native payloads and passes package-integrity checks. File size alone is not a release-quality signal.
 
 These checks validate packaged inputs only. They do not substitute for on-device VM initialization, graphics, authentication, or an end-to-end Minecraft launch.
+
+
+## Release acceptance gates
+
+Do not mark the Java Edition stage complete until all of these are demonstrated on a real supported ARM64 Android device:
+
+1. Import a supported runtime and pass the runtime inspector, including executable permissions and complete metadata.
+2. Run the isolated Java runtime smoke test and preserve its complete stdout/stderr and exit status.
+3. Start the production JVM host with a harmless Java test class, verify VM startup and orderly shutdown, and repeat the test to detect one-shot lifecycle assumptions.
+4. Start an authenticated Minecraft version using the resolved argument vector without shell-string concatenation.
+5. Load Android-compatible native libraries and initialize the selected window/input/audio backend.
+6. Render Minecraft through the Android surface and reach the title screen.
+7. Verify touch/keyboard input, audio, pause/resume, rotation policy, and clean exit.
+8. Repeat on a clean install and after process recreation; record device model, Android API level, runtime build, and Minecraft version.
+
+A green GitHub Actions build is necessary for code quality, but it is not evidence for gates 2–8. Do not publish a 1.0.0 release based only on CI.
