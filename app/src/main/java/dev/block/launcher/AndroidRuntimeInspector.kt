@@ -2,6 +2,8 @@ package dev.block.launcher
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
 
 internal object AndroidRuntimeInspector {
     data class Report(
@@ -81,7 +83,7 @@ internal object AndroidRuntimeInspector {
                 !candidate.isFile || candidate.name != "java") {
                 errors += "Java executable is missing or outside the Runtime directory"
                 null
-            } else if (!candidate.canExecute()) {
+            } else if (!hasExecutePermission(candidate)) {
                 errors += "Java executable does not have execute permission"
                 null
             } else if (!isArm64Elf(candidate)) {
@@ -122,6 +124,15 @@ internal object AndroidRuntimeInspector {
             parts.firstOrNull()?.toIntOrNull()
         }?.takeIf { it in 1..100 }
     }
+
+    private fun hasExecutePermission(file: File): Boolean = runCatching {
+        val permissions = Files.getPosixFilePermissions(file.toPath())
+        permissions.any {
+            it == PosixFilePermission.OWNER_EXECUTE ||
+                it == PosixFilePermission.GROUP_EXECUTE ||
+                it == PosixFilePermission.OTHERS_EXECUTE
+        }
+    }.getOrElse { file.canExecute() }
 
     private fun isArm64Elf(file: File): Boolean = runCatching {
         RandomAccessFile(file, "r").use { input ->
