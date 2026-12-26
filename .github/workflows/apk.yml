@@ -123,6 +123,8 @@ jobs:
           set -euo pipefail
           git -C third_party/MobileGlues apply "$GITHUB_WORKSPACE/patches/mobileglues-strip-debug.patch"
           grep -q 'target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -g0)' third_party/MobileGlues/MobileGlues-cpp/CMakeLists.txt
+      - name: Run Android unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify packaged NEXORA JVM/JLI probe exports
