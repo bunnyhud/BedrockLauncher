@@ -8,6 +8,21 @@ The native symbol probes are diagnostic only: they open `libjli.so` and `libjvm.
 
 The EGL smoke test is also separate: it validates a short-lived Android EGL ES2 context, not GLFW, LWJGL, MobileGlues integration, or Minecraft rendering.
 
+## Minecraft Java version compatibility
+
+Mojang version manifests may declare the required Java major version in
+`javaVersion.majorVersion`. Before a launch plan is prepared, NEXORA now
+inspects the selected Android Runtime and rejects it when its reported Java
+major does not exactly match the manifest requirement. For example, a version
+requiring Java 21 cannot be prepared with Java 17 or Java 25.
+
+Legacy manifests without a `javaVersion` declaration remain eligible for
+inspection with an otherwise valid imported Runtime. This is a compatibility
+fallback only; it does not bypass the runtime inspector, Microsoft identity
+requirement, or any native-host release gate. The launch plan records both the
+manifest requirement and selected runtime major so the UI can explain a
+mismatch instead of attempting a predictably failing launch.
+
 ## JLI entry point
 
 The OpenJDK launcher entry point has this ABI (verify against each bundled runtime before calling it):
