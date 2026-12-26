@@ -81,6 +81,9 @@ internal object AndroidRuntimeInspector {
                 !candidate.isFile || candidate.name != "java") {
                 errors += "Java executable is missing or outside the Runtime directory"
                 null
+            } else if (!candidate.canExecute()) {
+                errors += "Java executable does not have execute permission"
+                null
             } else if (!isArm64Elf(candidate)) {
                 errors += "Java executable is not a valid Android ARM64 ELF binary"
                 null
@@ -94,7 +97,9 @@ internal object AndroidRuntimeInspector {
         if (javaMajor == null) errors += "Java major version is missing or invalid"
 
         val architecture = property("architecture")?.lowercase()
-        if (architecture != null && architecture !in setOf("aarch64", "arm64", "arm64-v8a")) {
+        if (architecture == null) {
+            errors += "Runtime architecture metadata is missing"
+        } else if (architecture !in setOf("aarch64", "arm64", "arm64-v8a")) {
             errors += "Runtime metadata reports unsupported architecture: $architecture"
         }
 
