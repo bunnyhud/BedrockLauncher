@@ -2138,7 +2138,7 @@ class MainActivity : Activity() {
                     .filter { it.isDirectory && it.listFiles()?.any { file -> file.isFile && file.extension == "so" } == true }
                     .map { it.absolutePath }.toList()
                 val loaderPath = (libraryDirs + javaBinDirectory).distinct().joinToString(":")
-                process = ProcessBuilder(javaBin.absolutePath, "-version")
+                val launchedProcess = ProcessBuilder(javaBin.absolutePath, "-version")
                     .directory(runtime)
                     .redirectErrorStream(true)
                     .apply {
@@ -2148,13 +2148,26 @@ class MainActivity : Activity() {
                         environment()["HOME"] = filesDir.absolutePath
                         environment()["TMPDIR"] = cacheDir.absolutePath
                     }.start()
-                val completed = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+                process = launchedProcess
+                val outputFuture = java.util.concurrent.FutureTask {
+                    launchedProcess.inputStream.bufferedReader().use { it.readText() }.take(6000)
+                }
+                Thread(outputFuture, "nexora-java-runtime-output").apply {
+                    isDaemon = true
+                    start()
+                }
+                val completed = launchedProcess.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
                 if (!completed) {
-                    process.destroyForcibly()
+                    launchedProcess.destroyForcibly()
+                    outputFuture.cancel(true)
                     error("Java Runtime не ответил за 20 секунд")
                 }
-                val output = process.inputStream.bufferedReader().use { it.readText() }.take(6000)
-                val code = process.exitValue()
+                val output = try {
+                    outputFuture.get(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                    "Не удалось полностью прочитать вывод Java Runtime."
+                }
+                val code = launchedProcess.exitValue()
                 runOnUiThread {
                     android.app.AlertDialog.Builder(this)
                         .setTitle(if (code == 0) "JAVA RUNTIME: OK" else "JAVA RUNTIME: ОШИБКА")
