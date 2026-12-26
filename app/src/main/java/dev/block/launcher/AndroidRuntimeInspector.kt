@@ -26,12 +26,13 @@ internal object AndroidRuntimeInspector {
             null
         }
 
-        if (root == null || !root.isDirectory) {
+        val runtimeRoot = root
+        if (runtimeRoot == null || !runtimeRoot.isDirectory) {
             errors += "Android Java Runtime directory is missing"
-            return Report(root, null, null, null, null, errors.distinct())
+            return Report(runtimeRoot, null, null, null, null, errors.distinct())
         }
 
-        val propertiesFile = File(root, "runtime.properties")
+        val propertiesFile = File(runtimeRoot, "runtime.properties")
         val properties = if (propertiesFile.isFile) {
             runCatching { propertiesFile.readLines() }.getOrElse {
                 errors += "runtime.properties cannot be read"
@@ -51,14 +52,14 @@ internal object AndroidRuntimeInspector {
         fun resolveRuntimeFile(propertyName: String, expectedName: String): File? {
             val relativePath = property(propertyName)
             val candidate = if (relativePath != null) {
-                runCatching { File(root, relativePath).canonicalFile }.getOrNull()
+                runCatching { File(runtimeRoot, relativePath).canonicalFile }.getOrNull()
             } else {
                 runCatching {
-                    root.walkTopDown().firstOrNull { it.isFile && it.name == expectedName }?.canonicalFile
+                    runtimeRoot.walkTopDown().firstOrNull { it.isFile && it.name == expectedName }?.canonicalFile
                 }.getOrNull()
             }
 
-            if (candidate == null || !candidate.path.startsWith(root.path + File.separator) ||
+            if (candidate == null || !candidate.path.startsWith(runtimeRoot.path + File.separator) ||
                 !candidate.isFile || candidate.name != expectedName) {
                 errors += "Missing or unsafe $expectedName"
                 return null
@@ -76,7 +77,7 @@ internal object AndroidRuntimeInspector {
             null
         } else {
             val candidate = runCatching { File(root, javaRelative).canonicalFile }.getOrNull()
-            if (candidate == null || !candidate.path.startsWith(root.path + File.separator) ||
+            if (candidate == null || !candidate.path.startsWith(runtimeRoot.path + File.separator) ||
                 !candidate.isFile || candidate.name != "java") {
                 errors += "Java executable is missing or outside the Runtime directory"
                 null
@@ -95,7 +96,7 @@ internal object AndroidRuntimeInspector {
         }
 
         return Report(
-            root,
+            runtimeRoot,
             javaExecutable,
             jliLibrary,
             jvmLibrary,
