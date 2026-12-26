@@ -9,8 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidRuntimeInspectorTest {
-    private val temporaryFolder = TemporaryFolder()
-
     private fun createRuntime(
         architecture: String = "aarch64",
         machine: Int = 183
