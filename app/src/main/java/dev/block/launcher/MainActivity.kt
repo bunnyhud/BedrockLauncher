@@ -1227,27 +1227,16 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, dp(36)))
             }
             body.addView(action("⚗  ПРОВЕРИТЬ СОЗДАНИЕ JVM • ${runtime.name}", false) {
-                try {
-                    val properties = File(runtime, "runtime.properties").takeIf { it.isFile }?.readLines().orEmpty()
-                    val jliRelative = properties.firstOrNull { it.startsWith("libjli=") }?.substringAfter("=")?.trim().orEmpty()
-                    val jvmRelative = properties.firstOrNull { it.startsWith("libjvm=") }?.substringAfter("=")?.trim().orEmpty()
-                    val jli = if (jliRelative.isNotBlank()) File(runtime, jliRelative).canonicalFile
-                        else runtime.walkTopDown().firstOrNull { it.isFile && it.name == "libjli.so" }?.canonicalFile
-                    val jvm = if (jvmRelative.isNotBlank()) File(runtime, jvmRelative).canonicalFile
-                        else runtime.walkTopDown().firstOrNull { it.isFile && it.name == "libjvm.so" }?.canonicalFile
-                    val prefix = runtime.canonicalPath + File.separator
-                    if (jli == null || jvm == null || !jli.path.startsWith(prefix) || !jvm.path.startsWith(prefix)) {
-                        toast("Не найдены проверенные libjli.so и libjvm.so")
-                    } else {
-                        startActivity(Intent(this, JvmProbeActivity::class.java).apply {
-                            putExtra("runtime", runtime.canonicalPath)
-                            putExtra("java", javaRelative)
-                            putExtra("jli", jli.absolutePath)
-                            putExtra("jvm", jvm.absolutePath)
-                        })
-                    }
-                } catch (error: Exception) {
-                    toast("Не удалось подготовить JVM probe: ${error.message}")
+                val report = AndroidRuntimeInspector.inspect(runtime)
+                if (!report.isReady) {
+                    toast("Runtime не прошёл ARM64-проверку: ${report.errors.firstOrNull() ?: "неизвестная ошибка"}")
+                } else {
+                    startActivity(Intent(this, JvmProbeActivity::class.java).apply {
+                        putExtra("runtime", report.root!!.absolutePath)
+                        putExtra("java", report.javaExecutable!!.relativeTo(report.root!!).invariantSeparatorsPath)
+                        putExtra("jli", report.jliLibrary!!.absolutePath)
+                        putExtra("jvm", report.jvmLibrary!!.absolutePath)
+                    })
                 }
             }, LinearLayout.LayoutParams(-1, dp(36)))
             body.addView(action("УДАЛИТЬ RUNTIME • ${runtime.name}", false) {
