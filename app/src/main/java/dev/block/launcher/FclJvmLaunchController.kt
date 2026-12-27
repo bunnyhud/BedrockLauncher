@@ -34,6 +34,8 @@ internal class FclJvmLaunchController(context: Context) {
             Result.NotReady("Не удалось загрузить FCL JNI: ${error.message.orEmpty()}")
         } catch (error: ReflectiveOperationException) {
             Result.NotReady("FCL JVM entry point is unavailable: ${error.message.orEmpty()}")
+        } catch (error: LinkageError) {
+            Result.NotReady("FCL runtime has an incompatible native dependency: ${error.message.orEmpty()}")
         } catch (error: SecurityException) {
             Result.NotReady("Android запретил загрузку FCL JNI: ${error.message.orEmpty()}")
         }
