@@ -27,7 +27,7 @@ internal class FclJvmLaunchController(context: Context) {
             loadNativeLibraries()
             val launcherClass = Class.forName("com.oracle.dalvik.VMLauncher")
             val launchMethod = launcherClass.getMethod("launchJVM", Array<String>::class.java)
-            val exitCode = launchMethod.invoke(null, arguments) as? Number
+            val exitCode = launchMethod.invoke(null, arrayOf<Any>(arguments)) as? Number
                 ?: return Result.NotReady("FCL JVM entry point returned no exit code")
             Result.Exited(exitCode.toInt())
         } catch (error: UnsatisfiedLinkError) {
