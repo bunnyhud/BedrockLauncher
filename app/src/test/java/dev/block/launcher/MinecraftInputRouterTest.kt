@@ -29,6 +29,20 @@ class MinecraftInputRouterTest {
     }
 
     @Test
+    fun punctuationAndNavigationKeysMapToGlfw() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        listOf(55, 56, 69, 70, 71, 72, 92, 93, 122, 123, 124, 115, 120, 121)
+            .forEach { router.key(it, MinecraftInputEvent.Action.DOWN) }
+
+        assertEquals(
+            listOf(44, 46, 45, 61, 91, 93, 266, 267, 268, 269, 260, 280, 283, 284),
+            events.map { it.keyCode }
+        )
+    }
+
+    @Test
     fun touchscreenTapProducesPointerAndLeftMouseEvents() {
         val events = mutableListOf<MinecraftInputEvent>()
         val router = MinecraftInputRouter(events::add)
