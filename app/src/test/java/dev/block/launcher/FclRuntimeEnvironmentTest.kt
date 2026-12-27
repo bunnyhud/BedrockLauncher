@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class FclRuntimeEnvironmentTest {
     private val temporaryFolder = TemporaryFolder()
@@ -167,6 +170,87 @@ class FclRuntimeEnvironmentTest {
             assertTrue(result is FclRuntimeEnvironment.Result.Failure)
             assertEquals(5, bridge.environment.size)
         } finally {
+            temporaryFolder.delete()
+        }
+    }
+
+    @Test
+    fun serializesProcessWideEnvironmentChangesAcrossInstances() {
+        temporaryFolder.create()
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            fun createInputs(prefix: String): Array<Any> {
+                val root = temporaryFolder.newFolder("${prefix}-runtime")
+                val java = File(root, "bin/java").apply { parentFile?.mkdirs(); writeText("") }
+                val jli = File(root, "lib/libjli.so").apply { parentFile?.mkdirs(); writeText("") }
+                val jvm = File(root, "lib/server/libjvm.so").apply { parentFile?.mkdirs(); writeText("") }
+                return arrayOf(
+                    plan(java, jli, jvm, temporaryFolder.newFolder("${prefix}-natives"),
+                        temporaryFolder.newFolder("${prefix}-game")),
+                    temporaryFolder.newFolder("${prefix}-native"),
+                    temporaryFolder.newFolder("${prefix}-lwjgl"),
+                    temporaryFolder.newFolder("${prefix}-home"),
+                    temporaryFolder.newFolder("${prefix}-tmp")
+                )
+            }
+
+            val firstInputs = createInputs("first")
+            val secondInputs = createInputs("second")
+            val firstEntered = CountDownLatch(1)
+            val releaseFirst = CountDownLatch(1)
+            val secondEntered = CountDownLatch(1)
+            val activeCalls = AtomicInteger()
+            val maximumConcurrentCalls = AtomicInteger()
+            val bridge = object : FclRuntimeEnvironment.NativeBridge {
+                override fun setEnvironment(name: String, value: String): String {
+                    val active = activeCalls.incrementAndGet()
+                    maximumConcurrentCalls.updateAndGet { previous -> maxOf(previous, active) }
+                    try {
+                        if (Thread.currentThread().name.contains("pool")) {
+                            if (firstEntered.count == 1L) {
+                                firstEntered.countDown()
+                                check(releaseFirst.await(5, TimeUnit.SECONDS))
+                            } else {
+                                secondEntered.countDown()
+                            }
+                        }
+                        return "ENV: set"
+                    } finally {
+                        activeCalls.decrementAndGet()
+                    }
+                }
+
+                override fun setWorkingDirectory(directory: File): String =
+                    directory.canonicalPath
+            }
+
+            val first = executor.submit<FclRuntimeEnvironment.Result> {
+                FclRuntimeEnvironment(bridge).prepare(
+                    firstInputs[0] as JavaLaunchPlan.Plan,
+                    firstInputs[1] as File,
+                    firstInputs[2] as File,
+                    firstInputs[3] as File,
+                    firstInputs[4] as File
+                )
+            }
+            assertTrue(firstEntered.await(5, TimeUnit.SECONDS))
+            val second = executor.submit<FclRuntimeEnvironment.Result> {
+                FclRuntimeEnvironment(bridge).prepare(
+                    secondInputs[0] as JavaLaunchPlan.Plan,
+                    secondInputs[1] as File,
+                    secondInputs[2] as File,
+                    secondInputs[3] as File,
+                    secondInputs[4] as File
+                )
+            }
+
+            assertTrue(!secondEntered.await(200, TimeUnit.MILLISECONDS))
+            releaseFirst.countDown()
+            assertTrue(first.get(5, TimeUnit.SECONDS) is FclRuntimeEnvironment.Result.Ready)
+            assertTrue(second.get(5, TimeUnit.SECONDS) is FclRuntimeEnvironment.Result.Ready)
+            assertEquals(1, maximumConcurrentCalls.get())
+        } finally {
+            executor.shutdownNow()
             temporaryFolder.delete()
         }
     }
