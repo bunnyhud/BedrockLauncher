@@ -48,3 +48,21 @@ FCL's application build enables core-library desugaring, view binding, BuildConf
 ## Current release status
 
 This audit is documentation only. It does not change the app binary and does not establish that Minecraft Java launches. NEXORA's existing Java version/download preparation remains distinct from a working in-game runtime.
+
+
+## Build-system compatibility (verified from both repositories)
+
+The NEXORA root build currently pins Android Gradle Plugin `8.10.1` and Kotlin Android plugin `2.0.21`. FCL currently pins AGP `8.13.2`, Kotlin `2.4.10`, KSP `2.3.12`, and Gradle wrapper `8.14.4`. FCL's version catalog sets compile SDK 35, min SDK 26, and target SDK 34. NEXORA uses compile SDK 36 and target SDK 35.
+
+This is a material build-system split: directly including FCL's version catalog/plugins or importing its app module into NEXORA's current Gradle build is not a safe next step. A root plugin upgrade would affect the existing app and MobileGlues build, so it must be tested as a separate change first. NEXORA's NDK is 27.3.13750724 while FCL specifies 27.0.12077973; native modules must be validated against one selected NDK rather than silently mixing toolchains.
+
+## Module-level decision
+
+- `:ZipFileSystem` is an Android library module with namespace `com.sun.nio.zipfs`, min SDK 26, and Java 17. It is the smallest likely first source integration candidate, but it still needs package/API collision checks against Android's existing ZIP APIs and a build test.
+- `:Terracotta` is an Android library module with namespace `net.burningtnt.terracotta`, min SDK 26, Java 17, AppCompat dependency, and its own JNI library directory. It is not a pure-Java drop-in; inspect native ABI contents and its AGPL-3.0 licensing implications before adding it.
+- `:LWJGL` is a Java build that generates merged runtime JARs into the FCL app's assets tree. Version 3.3.3 is compiled for Java 8; version 3.4.1 is compiled for Java 17. Both have separate module JARs and native assets. The generated runtime assets are not available merely by adding the Java project dependency.
+- `:FCL` is a complete Android application module with custom manifest/resources/JRE/JNI packaging and upstream signing configuration. It must not be included as a second application in NEXORA.
+
+## Immediate implementation gate
+
+Do not change NEXORA's root AGP/Kotlin/NDK versions or add FCL modules to `settings.gradle.kts` until a dedicated CI branch proves that the existing NEXORA app and MobileGlues still build with the upgraded toolchain. The first implementation PR should isolate the build-tool upgrade; the next should add one library module at a time. This avoids breaking the existing Bedrock launcher while the Java backend is being integrated.
