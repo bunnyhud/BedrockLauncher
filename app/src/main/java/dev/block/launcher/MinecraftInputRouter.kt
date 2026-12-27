@@ -37,6 +37,14 @@ internal class MinecraftInputRouter(
         )
     }
 
+    fun touch(action: MinecraftInputEvent.Action, x: Float, y: Float, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        pointer(action, x, y, width, height)
+        if (action == MinecraftInputEvent.Action.DOWN || action == MinecraftInputEvent.Action.UP) {
+            mouseButton(0, action == MinecraftInputEvent.Action.DOWN)
+        }
+    }
+
     fun key(androidKeyCode: Int, action: MinecraftInputEvent.Action) {
         val glfwKey = androidToGlfwKey(androidKeyCode) ?: return
         emit(MinecraftInputEvent(type = MinecraftInputEvent.Type.KEY, action = action, keyCode = glfwKey))
