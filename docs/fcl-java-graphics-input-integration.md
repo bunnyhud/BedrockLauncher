@@ -50,16 +50,19 @@ not sufficient.
 The new `AndroidGameSurfaceHost` owns the Android surface lifecycle and reports
 creation, resize, and destruction with a generation counter. The new
 `AndroidGameSurfaceHostTestActivity` consumes that host, acquires/releases an
-`ANativeWindow`, and runs an EGL frame/swap smoke test on a worker thread. It is
-reachable from the Java catalog. This validates the Android surface-to-EGL
-path and reports the active EGL/OpenGL vendor, renderer, and version. It does not
-provide GLFW, GL4ES, Zink, SDL, or Minecraft rendering.
+`ANativeWindow`, and runs an EGL/OpenGL ES 2.0 graphics smoke test on a worker thread. The test compiles
+and links a vertex/fragment shader, draws a triangle, swaps the frame, and
+reports EGL/GL version plus GPU vendor/renderer. It is reachable from the Java
+catalog. This validates shader compilation and the Android surface-to-EGL
+render path, but it does not provide GLFW, GL4ES, Zink, SDL, or Minecraft rendering.
 
 ## Stage 7 — input
 
 The new `MinecraftInputRouter` normalizes pointer coordinates and translates
-common Android keyboard, mouse-button, and scroll events to GLFW-compatible
-values. The next adapter must forward these events through the actual FCL
+common Android keyboard, mouse-button, scroll, and touchscreen events to
+GLFW-compatible values. Touchscreen taps now generate pointer coordinates plus
+left-mouse press/release events; secondary pointer transitions do not create
+spurious clicks. The next adapter must forward these events through the actual FCL
 input bridge / GLFW callback queue. A bounded native JNI queue now accepts the translated event fields and supports
 thread-safe draining (up to 2,048 pending events; oldest events are discarded
 when full). The surface-host test screen performs an enqueue/drain round trip and
