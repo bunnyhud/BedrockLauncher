@@ -29,6 +29,32 @@ class MinecraftInputRouterTest {
     }
 
     @Test
+    fun touchscreenTapProducesPointerAndLeftMouseEvents() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        router.touch(MinecraftInputEvent.Action.DOWN, 50f, 25f, 100, 100)
+        router.touch(MinecraftInputEvent.Action.UP, 50f, 25f, 100, 100)
+
+        assertEquals(
+            listOf(
+                MinecraftInputEvent.Type.POINTER,
+                MinecraftInputEvent.Type.MOUSE_BUTTON,
+                MinecraftInputEvent.Type.POINTER,
+                MinecraftInputEvent.Type.MOUSE_BUTTON
+            ),
+            events.map { it.type }
+        )
+        assertEquals(listOf(0, 0), events.filter {
+            it.type == MinecraftInputEvent.Type.MOUSE_BUTTON
+        }.map { it.button })
+        assertEquals(
+            listOf(MinecraftInputEvent.Action.DOWN, MinecraftInputEvent.Action.UP),
+            events.filter { it.type == MinecraftInputEvent.Type.MOUSE_BUTTON }.map { it.action }
+        )
+    }
+
+    @Test
     fun unsupportedKeysAndInvalidMouseButtonsAreIgnored() {
         val events = mutableListOf<MinecraftInputEvent>()
         val router = MinecraftInputRouter(events::add)
