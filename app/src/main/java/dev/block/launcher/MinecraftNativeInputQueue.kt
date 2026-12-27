@@ -6,6 +6,8 @@ package dev.block.launcher
  */
 internal class MinecraftNativeInputQueue {
     companion object {
+        const val EVENT_WIDTH = 8
+
         init {
             System.loadLibrary("nexora_window")
         }
@@ -57,7 +59,4 @@ internal class MinecraftNativeInputQueue {
         }
     }
 
-    private companion object Constants {
-        const val EVENT_WIDTH = 8
-    }
 }
