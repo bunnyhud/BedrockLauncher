@@ -20,6 +20,16 @@ internal class FclRuntimeEnvironment(
         lwjglNativeDirectory: File,
         homeDirectory: File,
         temporaryDirectory: File
+    ): Result = synchronized(processStateLock) {
+        prepareLocked(plan, nativeLibraryDirectory, lwjglNativeDirectory, homeDirectory, temporaryDirectory)
+    }
+
+    private fun prepareLocked(
+        plan: JavaLaunchPlan.Plan,
+        nativeLibraryDirectory: File,
+        lwjglNativeDirectory: File,
+        homeDirectory: File,
+        temporaryDirectory: File
     ): Result {
         val runtimeRoot = plan.javaExecutable.canonicalFile.parentFile?.parentFile
             ?: return Result.Failure("Не удалось определить корень Java Runtime")
@@ -68,6 +78,10 @@ internal class FclRuntimeEnvironment(
         }
 
         return Result.Ready(environment, workingDirectory)
+    }
+
+    companion object {
+        private val processStateLock = Any()
     }
 
     sealed class Result {
