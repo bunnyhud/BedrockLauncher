@@ -25,9 +25,15 @@ internal class FclJvmLaunchController(context: Context) {
 
         return try {
             loadNativeLibraries()
-            Result.Exited(com.oracle.dalvik.VMLauncher.launchJVM(arguments))
+            val launcherClass = Class.forName("com.oracle.dalvik.VMLauncher")
+            val launchMethod = launcherClass.getMethod("launchJVM", Array<String>::class.java)
+            val exitCode = launchMethod.invoke(null, arguments) as? Number
+                ?: return Result.NotReady("FCL JVM entry point returned no exit code")
+            Result.Exited(exitCode.toInt())
         } catch (error: UnsatisfiedLinkError) {
             Result.NotReady("Не удалось загрузить FCL JNI: ${error.message.orEmpty()}")
+        } catch (error: ReflectiveOperationException) {
+            Result.NotReady("FCL JVM entry point is unavailable: ${error.message.orEmpty()}")
         } catch (error: SecurityException) {
             Result.NotReady("Android запретил загрузку FCL JNI: ${error.message.orEmpty()}")
         }
