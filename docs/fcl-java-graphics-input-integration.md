@@ -79,3 +79,13 @@ controls are connected yet.
 - Do not load arbitrary native libraries from untrusted paths.
 - Keep the upstream FCL license and copyright notices with any imported code.
 - Keep Bedrock functionality and existing launcher navigation unchanged.
+
+## Stage 4 — native process preparation groundwork
+
+`AndroidNativeRuntimeBridge` now exposes three process-level operations needed by an FCL-style launch worker:
+
+- Set a validated environment variable (`JAVA_HOME`, `LD_LIBRARY_PATH`, `HOME`, `TMPDIR`, and renderer variables).
+- Change the process working directory to an existing absolute directory.
+- Load an absolute `.so` with `RTLD_NOW | RTLD_GLOBAL` and retain its handle for the process lifetime, avoiding premature unload while JVM/LWJGL may still reference symbols.
+
+The Kotlin wrapper validates names, values, directories, and library files before crossing JNI; native code repeats critical checks. These are low-level primitives only. They are not yet wired to `FCLauncher`, do not configure a renderer, and do not make Minecraft launchable by themselves.
