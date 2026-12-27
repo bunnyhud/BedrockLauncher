@@ -1636,6 +1636,9 @@ class MainActivity : Activity() {
         body.addView(action("ОТКРЫТЬ CURSEFORGE") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
         }, LinearLayout.LayoutParams(-1, dp(40)))
+        body.addView(action("ПРОВЕРИТЬ ANDROID SURFACE + EGL") {
+            startActivity(Intent(this, AndroidGameSurfaceHostTestActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
         body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Android ARM64 Java Runtime уже встроен в NEXORA и доступен в менеджере версий. Полноценный запуск Minecraft Java пока готовится: ещё подключаются JVM host, Android-графика LWJGL/GLFW и авторизация.", 10f, muted))
     }
 
