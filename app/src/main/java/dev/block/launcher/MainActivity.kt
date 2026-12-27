@@ -1260,21 +1260,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(40)))
     }
 
-    private fun requiredJavaMajor(versionId: String): Int? {
-        val match = Regex("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?").find(versionId) ?: return null
-        val major = match.groupValues[1].toIntOrNull() ?: return null
-        val minor = match.groupValues[2].toIntOrNull() ?: return null
-        val patch = match.groupValues[3].toIntOrNull() ?: 0
-        return when {
-            major >= 26 -> 25
-            major == 1 && minor >= 20 && patch >= 5 -> 21
-            major == 1 && minor >= 21 -> 21
-            major == 1 && minor >= 18 -> 17
-            major == 1 && minor == 17 -> 16
-            major == 1 && minor <= 16 -> 8
-            else -> null
-        }
-    }
+    private fun requiredJavaMajor(versionId: String): Int? =
+        MinecraftJavaRequirement.forVersion(versionId)
 
     private fun runtimeJavaMajor(runtime: File): Int? {
         val properties = File(runtime, "runtime.properties")
