@@ -66,13 +66,24 @@ internal class AndroidGameSurfaceHost(
         }
         val pointerIndex = if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
             event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else 0
-        inputRouter.touch(
-            action,
-            event.getX(pointerIndex),
-            event.getY(pointerIndex),
-            surfaceWidth,
-            surfaceHeight
-        )
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
+            event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+            inputRouter.pointer(
+                MinecraftInputEvent.Action.MOVE,
+                event.getX(pointerIndex),
+                event.getY(pointerIndex),
+                surfaceWidth,
+                surfaceHeight
+            )
+        } else {
+            inputRouter.touch(
+                action,
+                event.getX(pointerIndex),
+                event.getY(pointerIndex),
+                surfaceWidth,
+                surfaceHeight
+            )
+        }
         return true
     }
 
