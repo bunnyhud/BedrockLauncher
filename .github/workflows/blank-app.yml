@@ -6,6 +6,11 @@ on:
     paths:
       - "blank-app/**"
       - ".github/workflows/blank-app.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "blank-app/**"
+      - ".github/workflows/blank-app.yml"
   workflow_dispatch:
 
 permissions:
