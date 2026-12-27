@@ -4,7 +4,7 @@ package dev.block.launcher
  * Platform-neutral event model shared by the Android surface and the future GLFW bridge.
  * Coordinates are normalized so a renderer can apply its own framebuffer scaling.
  */
-internal data class MinecraftInputEvent(
+data class MinecraftInputEvent(
     val type: Type,
     val action: Action,
     val x: Float = 0f,
