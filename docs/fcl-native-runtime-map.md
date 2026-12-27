@@ -44,6 +44,9 @@ Recommended sequence:
 6. Never import FCL signing configurations, keystores, API secrets, or upstream release settings.
 
 ## NEXORA readiness code added
+- The Java Runtime page now exposes **ПРОВЕРИТЬ FCL + LWJGL**. It shows missing bridge libraries, linker failures, LWJGL native-file count, and selected Runtime readiness without attempting a game launch.
+- Unit tests cover missing bridge files, all-libraries-loaded, and partial linker failure cases. The probe callback is injected so tests do not need to load Android JNI.
+
 
 - `AndroidNativeWindowBridge.nativeProbeSharedLibrary(path)` now asks Android's linker to load a candidate shared library with `RTLD_NOW | RTLD_LOCAL`, then closes the handle. It reports linker errors instead of assuming that a file's presence means it is usable.
 - `FclRuntimeInspector` checks the three FCL bridge libraries documented above (`libfcl.so`, `libpojavexec_awt.so`, `libpojavexec.so`), enumerates LWJGL native files for the selected ABI directory, and reuses the ARM64 Java runtime inspector.
