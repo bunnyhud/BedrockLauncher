@@ -18,23 +18,18 @@ internal class FclJvmLaunchController(context: Context) {
     fun launch(arguments: Array<String>): Result {
         validateArguments(arguments)?.let { return Result.NotReady(it) }
 
-        val requiredLibraries = listOf(
-            "libfcl.so",
-            "libpojavexec_awt.so",
-            "libpojavexec.so"
-        )
-        val missing = requiredLibraries.filterNot { File(nativeDirectory, it).isFile }
+        val missing = requiredLibraryNames.filterNot { File(nativeDirectory, it).isFile }
         if (missing.isNotEmpty()) {
-            return Result.NotReady("FCL native runtime не установлен: ${missing.joinToString()}")
+            return Result.NotReady("FCL native runtime не установлен: \${missing.joinToString()}")
         }
 
         return try {
             loadNativeLibraries()
             Result.Exited(com.oracle.dalvik.VMLauncher.launchJVM(arguments))
         } catch (error: UnsatisfiedLinkError) {
-            Result.NotReady("Не удалось загрузить FCL JNI: ${error.message.orEmpty()}")
+            Result.NotReady("Не удалось загрузить FCL JNI: \${error.message.orEmpty()}")
         } catch (error: SecurityException) {
-            Result.NotReady("Android запретил загрузку FCL JNI: ${error.message.orEmpty()}")
+            Result.NotReady("Android запретил загрузку FCL JNI: \${error.message.orEmpty()}")
         }
     }
 
@@ -59,7 +54,7 @@ internal class FclJvmLaunchController(context: Context) {
 
         internal fun validateArguments(arguments: Array<String>): String? {
             if (arguments.isEmpty()) return "Список аргументов JVM пуст"
-            if (arguments.any { it.indexOf('\\u0000') >= 0 }) {
+            if (arguments.any { it.indexOf('\u0000') >= 0 }) {
                 return "Аргументы JVM содержат недопустимый нулевой символ"
             }
             return null
