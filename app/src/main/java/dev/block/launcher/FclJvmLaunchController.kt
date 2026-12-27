@@ -20,16 +20,16 @@ internal class FclJvmLaunchController(context: Context) {
 
         val missing = requiredLibraryNames.filterNot { File(nativeDirectory, it).isFile }
         if (missing.isNotEmpty()) {
-            return Result.NotReady("FCL native runtime не установлен: \${missing.joinToString()}")
+            return Result.NotReady("FCL native runtime не установлен: ${missing.joinToString()}")
         }
 
         return try {
             loadNativeLibraries()
             Result.Exited(com.oracle.dalvik.VMLauncher.launchJVM(arguments))
         } catch (error: UnsatisfiedLinkError) {
-            Result.NotReady("Не удалось загрузить FCL JNI: \${error.message.orEmpty()}")
+            Result.NotReady("Не удалось загрузить FCL JNI: ${error.message.orEmpty()}")
         } catch (error: SecurityException) {
-            Result.NotReady("Android запретил загрузку FCL JNI: \${error.message.orEmpty()}")
+            Result.NotReady("Android запретил загрузку FCL JNI: ${error.message.orEmpty()}")
         }
     }
 
