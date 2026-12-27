@@ -43,7 +43,7 @@ internal class FclJvmLaunchController(context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
         val requiredLibraryNames = listOf(
             "libfcl.so",
             "libpojavexec_awt.so",
