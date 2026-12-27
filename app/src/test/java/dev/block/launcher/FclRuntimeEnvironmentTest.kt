@@ -140,6 +140,37 @@ class FclRuntimeEnvironmentTest {
         }
     }
 
+    @Test
+    fun reportsWorkingDirectoryBridgeFailureAfterEnvironmentSetup() {
+        temporaryFolder.create()
+        try {
+            val root = temporaryFolder.newFolder("runtime")
+            val java = File(root, "bin/java").apply { parentFile?.mkdirs(); writeText("") }
+            val jli = File(root, "lib/libjli.so").apply { parentFile?.mkdirs(); writeText("") }
+            val jvm = File(root, "lib/server/libjvm.so").apply { parentFile?.mkdirs(); writeText("") }
+            val nativeDir = temporaryFolder.newFolder("native")
+            val lwjglDir = temporaryFolder.newFolder("lwjgl")
+            val nativesDir = temporaryFolder.newFolder("natives")
+            val workingDir = temporaryFolder.newFolder("game")
+            val homeDir = temporaryFolder.newFolder("home")
+            val tmpDir = temporaryFolder.newFolder("tmp")
+            val bridge = RecordingBridge(failingWorkingDirectory = true)
+
+            val result = FclRuntimeEnvironment(bridge).prepare(
+                plan(java, jli, jvm, nativesDir, workingDir),
+                nativeDir,
+                lwjglDir,
+                homeDir,
+                tmpDir
+            )
+
+            assertTrue(result is FclRuntimeEnvironment.Result.Failure)
+            assertEquals(5, bridge.environment.size)
+        } finally {
+            temporaryFolder.delete()
+        }
+    }
+
     private fun plan(
         java: File,
         jli: File,
@@ -165,7 +196,8 @@ class FclRuntimeEnvironmentTest {
     )
 
     private class RecordingBridge(
-        private val failingEnvironmentName: String? = null
+        private val failingEnvironmentName: String? = null,
+        private val failingWorkingDirectory: Boolean = false
     ) : FclRuntimeEnvironment.NativeBridge {
         val environment = mutableMapOf<String, String>()
         var workingDirectory: String? = null
@@ -177,6 +209,7 @@ class FclRuntimeEnvironmentTest {
         }
 
         override fun setWorkingDirectory(directory: File): String {
+            if (failingWorkingDirectory) return "CHDIR: failed"
             workingDirectory = directory.canonicalPath
             return workingDirectory!!
         }
