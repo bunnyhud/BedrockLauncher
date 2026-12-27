@@ -118,6 +118,8 @@ internal class MinecraftInputRouter(
         82 -> 348
         160 -> 335
         161 -> 336
+        162 -> 40
+        163 -> 41
         in 131..142 -> 290 + (keyCode - 131)
         in 144..153 -> 320 + (keyCode - 144)
         158 -> 330
