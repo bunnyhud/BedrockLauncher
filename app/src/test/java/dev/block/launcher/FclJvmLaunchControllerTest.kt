@@ -12,7 +12,7 @@ class FclJvmLaunchControllerTest {
 
     @Test
     fun rejectsArgumentsContainingNullCharacters() {
-        assertNotNull(FclJvmLaunchController.validateArguments(arrayOf("Main", "bad\\u0000arg")))
+        assertNotNull(FclJvmLaunchController.validateArguments(arrayOf("Main", "bad\u0000arg")))
     }
 
     @Test
