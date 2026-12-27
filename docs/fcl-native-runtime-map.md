@@ -43,6 +43,12 @@ Recommended sequence:
 5. Keep all packaging ARM64-only and add APK inspection checks for required native libraries/assets.
 6. Never import FCL signing configurations, keystores, API secrets, or upstream release settings.
 
+## NEXORA readiness code added
+
+- `AndroidNativeWindowBridge.nativeProbeSharedLibrary(path)` now asks Android's linker to load a candidate shared library with `RTLD_NOW | RTLD_LOCAL`, then closes the handle. It reports linker errors instead of assuming that a file's presence means it is usable.
+- `FclRuntimeInspector` checks the three FCL bridge libraries documented above (`libfcl.so`, `libpojavexec_awt.so`, `libpojavexec.so`), enumerates LWJGL native files for the selected ABI directory, and reuses the ARM64 Java runtime inspector.
+- The readiness report is deliberately named `readyForBridgeIntegration`; it does not claim that FCL is integrated or that Minecraft can launch. FCL still needs its native source/build, Java-side bridge classes, renderer/window lifecycle, and input routing.
+
 ## Status
 
-This is a source audit and integration map, not a runtime integration. No FCL AAR has been copied into NEXORA yet. A successful Android build after adding an AAR would still not prove Minecraft Java launch; the release gate remains reaching the Minecraft title screen on a real ARM64 Android device with working touch/input.
+This is a source audit and staged readiness implementation, not a runtime integration. No FCL AAR or FCL JVM host has been copied into NEXORA yet. A successful Android build after adding an AAR would still not prove Minecraft Java launch; the release gate remains reaching the Minecraft title screen on a real ARM64 Android device with working touch/input.
