@@ -50,23 +50,23 @@ class AndroidGameSurfaceHostTestActivity : Activity(), AndroidGameSurfaceHost.Li
         activeGeneration = generation
         val acquired = runCatching { bridge.nativeAcquire(surface) }.getOrDefault(false)
         val nativeSize = if (acquired) {
-            "\${bridge.nativeWidth()} × \${bridge.nativeHeight()}"
+            "${bridge.nativeWidth()} × ${bridge.nativeHeight()}"
         } else "не получен"
-        updateStatus("Surface создан • \${width}×\${height}\nANativeWindow: $nativeSize\nEGL: проверка…")
+        updateStatus("Surface создан • ${width}×${height}\nANativeWindow: $nativeSize\nEGL: проверка…")
         if (!acquired) return
 
         graphicsWorker.execute {
             val result = runCatching { bridge.nativeEglSmokeTest(surface) }
-                .getOrElse { "EGL ошибка: \${it.javaClass.simpleName}: \${it.message}" }
+                .getOrElse { "EGL ошибка: ${it.javaClass.simpleName}: ${it.message}" }
             if (activeGeneration == generation) {
-                updateStatus("Surface создан • \${width}×\${height}\nANativeWindow: $nativeSize\n$result")
+                updateStatus("Surface создан • ${width}×${height}\nANativeWindow: $nativeSize\n$result")
             }
         }
     }
 
     override fun onSurfaceResized(surface: Surface, width: Int, height: Int, generation: Int) {
         if (generation == activeGeneration) {
-            updateStatus("Surface изменён • \${width}×\${height}\nВходящих событий: $inputEvents\nПоследнее: $lastInput")
+            updateStatus("Surface изменён • ${width}×${height}\nВходящих событий: $inputEvents\nПоследнее: $lastInput")
         }
     }
 
@@ -80,7 +80,7 @@ class AndroidGameSurfaceHostTestActivity : Activity(), AndroidGameSurfaceHost.Li
 
     override fun onInput(event: MinecraftInputEvent) {
         inputEvents++
-        lastInput = "\${event.type} / \${event.action}"
+        lastInput = "${event.type} / ${event.action}"
         updateStatus("Входящее событие: $lastInput\nВсего событий: $inputEvents\nGLFW пока не подключён")
     }
 
