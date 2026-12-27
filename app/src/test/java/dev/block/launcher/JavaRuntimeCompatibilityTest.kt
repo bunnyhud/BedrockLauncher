@@ -39,4 +39,23 @@ class JavaRuntimeCompatibilityTest {
             JavaRuntimeCompatibility.requireCompatible(requiredMajor = 21, runtimeMajor = 0)
         }
     }
+
+    @Test
+    fun rejectsInvalidManifestMajor() {
+        assertThrows(IllegalArgumentException::class.java) {
+            JavaRuntimeCompatibility.requireCompatible(requiredMajor = 0, runtimeMajor = 21)
+        }
+    }
+
+    @Test
+    fun rejectsRuntimeMajorAboveSupportedValidationRange() {
+        assertThrows(IllegalArgumentException::class.java) {
+            JavaRuntimeCompatibility.requireCompatible(requiredMajor = null, runtimeMajor = 101)
+        }
+    }
+
+    @Test
+    fun acceptsLowestValidMajorWhenManifestMatches() {
+        JavaRuntimeCompatibility.requireCompatible(requiredMajor = 1, runtimeMajor = 1)
+    }
 }

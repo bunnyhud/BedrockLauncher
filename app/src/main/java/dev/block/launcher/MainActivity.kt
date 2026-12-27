@@ -35,13 +35,13 @@ class MainActivity : Activity() {
     private var musicUri: Uri? = null
     private var musicTitle = "Песня не выбрана"
     private var musicStatusView: TextView? = null
-    private val bg = Color.rgb(13, 27, 43)
-    private val surface = Color.argb(218, 16, 29, 46)
-    private val surface2 = Color.argb(230, 25, 43, 64)
-    private val green = Color.rgb(77, 166, 255)
+    private val bg = Color.rgb(13, 15, 18)
+    private val surface = Color.argb(232, 23, 26, 31)
+    private val surface2 = Color.argb(238, 32, 37, 43)
+    private val green = Color.rgb(198, 255, 61)
     private val pale = Color.rgb(255, 255, 255)
-    private val muted = Color.rgb(165, 184, 205)
-    private val border = Color.rgb(42, 55, 71)
+    private val muted = Color.rgb(170, 178, 160)
+    private val border = Color.rgb(48, 54, 61)
 
     private fun dp(v: Int) = ((v * resources.displayMetrics.density) * 0.94f).toInt().coerceAtLeast(if (v > 0) 1 else 0)
     private fun shape(color: Int, stroke: Int = border, radius: Int = 10) =
@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(7), dp(10), dp(7))
         }
         val topBar = horizontal().apply {
-            background = shape(Color.rgb(9, 20, 34), Color.rgb(35, 57, 79), 14)
+            background = shape(Color.rgb(17, 20, 24), Color.rgb(48, 58, 42), 14)
             setPadding(dp(8), dp(4), dp(8), dp(4))
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
             setShadowLayer(dp(7).toFloat(), 0f, 0f, Color.argb(110, 77, 166, 255))
             setPadding(0, dp(5), 0, dp(4))
         })
-        hero.addView(text("ЕДИНЫЙ ЦЕНТР MINECRAFT JAVA И BEDROCK", 10f, Color.rgb(218, 230, 243), true))
+        hero.addView(text("ЕДИНЫЙ ЦЕНТР MINECRAFT JAVA И BEDROCK", 10f, Color.rgb(220, 228, 205), true))
         hero.addView(text(
             if (installedBedrock) "BEDROCK  •  УСТАНОВЛЕНА  •  ${version() ?: "ВЕРСИЯ ОПРЕДЕЛЯЕТСЯ"}"
             else "BEDROCK  •  НЕ УСТАНОВЛЕНА  •  ДОСТУПЕН GOOGLE PLAY",
@@ -225,7 +225,7 @@ class MainActivity : Activity() {
             setPadding(dp(3), dp(2), 0, dp(5))
         })
         val modes = horizontal().apply {
-            background = shape(Color.rgb(9, 20, 34), border, 13)
+            background = shape(Color.rgb(17, 20, 24), border, 13)
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         fun modeButton(label: String, value: String) {
@@ -244,7 +244,7 @@ class MainActivity : Activity() {
         mainColumn.addView(modes, LinearLayout.LayoutParams(-1, dp(53)).apply { bottomMargin = dp(9) })
 
         val targetPanel = horizontal().apply {
-            background = shape(Color.rgb(13, 32, 50), green, 13)
+            background = shape(Color.rgb(25, 32, 22), green, 13)
             setPadding(dp(12), dp(9), dp(10), dp(9))
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -269,6 +269,47 @@ class MainActivity : Activity() {
         }
         mainColumn.addView(targetPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
+        val javaPrefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+        val selectedRuntimeName = javaPrefs.getString("selected_runtime", "").orEmpty()
+        val selectedRuntimeDirectory = if (selectedRuntimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) {
+            File(filesDir, "java_runtimes/$selectedRuntimeName")
+        } else {
+            File(filesDir, "java_runtimes/__no_selected_runtime__")
+        }
+        val javaReport = runCatching {
+            AndroidRuntimeInspector.inspect(selectedRuntimeDirectory)
+        }.getOrNull()
+        val bridgeMissing = FclRuntimeInspector.requiredBridgeLibraries.filter {
+            !File(applicationInfo.nativeLibraryDir, it).isFile
+        }
+        val lwjglDirectory = File(filesDir, "app_runtime/lwjgl/3.3.3/natives/arm64")
+        val lwjglCount = lwjglDirectory.listFiles()?.count {
+            it.isFile && it.extension.equals("so", ignoreCase = true)
+        } ?: 0
+        val readiness = vertical().apply {
+            background = shape(Color.rgb(18, 24, 20), border, 13)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+        }
+        readiness.addView(text("JAVA • ГОТОВНОСТЬ К ЗАПУСКУ", 11f, green, true))
+        readiness.addView(text(
+            "Runtime: ${if (javaReport?.isReady == true) "ПРОВЕРЕН" else "НЕ ГОТОВ"}  •  FCL: ${if (bridgeMissing.isEmpty()) "найден" else "не подключён"}  •  LWJGL natives: $lwjglCount",
+            10f, pale, true
+        ))
+        readiness.addView(text(
+            if (javaReport?.isReady == true && bridgeMissing.isEmpty() && lwjglCount > 0) {
+                "Предварительные компоненты обнаружены. Полный запуск Minecraft ещё требует интеграции игрового движка."
+            } else {
+                "Java Runtime: ${javaReport?.errors?.firstOrNull() ?: "не выбран"}. Не хватает FCL: ${bridgeMissing.joinToString().ifBlank { "нет" }}."
+            },
+            9f, muted
+        ))
+        readiness.addView(action("ПОДРОБНАЯ ПРОВЕРКА JAVA", false) {
+            tab = "JAVA ВЕРСИИ"
+            render()
+            inspectFclBridgeReadiness()
+        }, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(6) })
+        sideColumn.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
         val playRow = horizontal().apply { gravity = Gravity.CENTER }
         playRow.addView(action(
             if (activeTarget == "java") "▶  ПОДГОТОВИТЬ JAVA" else "▶  ИГРАТЬ В BEDROCK",
@@ -292,7 +333,7 @@ class MainActivity : Activity() {
         mainColumn.addView(playRow, LinearLayout.LayoutParams(-1, dp(49)).apply { bottomMargin = dp(9) })
 
         val profile = vertical().apply {
-            background = shape(Color.rgb(12, 27, 43), border, 13)
+            background = shape(Color.rgb(19, 22, 25), border, 13)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         profile.addView(text("АКТИВНЫЙ ПРОФИЛЬ", 10f, muted, true))
@@ -304,7 +345,7 @@ class MainActivity : Activity() {
         sideColumn.addView(profile, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
         val quick = vertical().apply {
-            background = shape(Color.rgb(12, 27, 43), border, 13)
+            background = shape(Color.rgb(19, 22, 25), border, 13)
             setPadding(dp(12), dp(11), dp(12), dp(11))
         }
         quick.addView(text("БЫСТРЫЙ ДОСТУП", 10f, muted, true))
@@ -323,7 +364,7 @@ class MainActivity : Activity() {
         sideColumn.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
         val roadmap = vertical().apply {
-            background = shape(Color.rgb(12, 27, 43), border, 13)
+            background = shape(Color.rgb(19, 22, 25), border, 13)
             setPadding(dp(13), dp(12), dp(13), dp(12))
         }
         roadmap.addView(text("JAVA FIRST", 10f, green, true))
@@ -1206,6 +1247,10 @@ class MainActivity : Activity() {
             startActivity(Intent(this, AndroidGameSurfaceTestActivity::class.java))
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
 
+        body.addView(action("⚙  ПРОВЕРИТЬ FCL + LWJGL", false) {
+            inspectFclBridgeReadiness()
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
@@ -1260,21 +1305,52 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(40)))
     }
 
-    private fun requiredJavaMajor(versionId: String): Int? {
-        val match = Regex("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?").find(versionId) ?: return null
-        val major = match.groupValues[1].toIntOrNull() ?: return null
-        val minor = match.groupValues[2].toIntOrNull() ?: return null
-        val patch = match.groupValues[3].toIntOrNull() ?: 0
-        return when {
-            major >= 26 -> 25
-            major == 1 && minor >= 20 && patch >= 5 -> 21
-            major == 1 && minor >= 21 -> 21
-            major == 1 && minor >= 18 -> 17
-            major == 1 && minor == 17 -> 16
-            major == 1 && minor <= 16 -> 8
-            else -> null
+    private fun inspectFclBridgeReadiness() {
+        val runtimeName = getSharedPreferences("nexora_java", MODE_PRIVATE)
+            .getString("selected_runtime", "")
+            .orEmpty()
+        val runtime = if (runtimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) {
+            File(filesDir, "java_runtimes/$runtimeName")
+        } else {
+            File(filesDir, "java_runtimes/__no_selected_runtime__")
+        }
+        try {
+            val bridge = AndroidNativeWindowBridge()
+            val report = FclRuntimeInspector.inspect(
+                File(applicationInfo.nativeLibraryDir),
+                File(filesDir, "app_runtime/lwjgl/3.3.3/natives/arm64"),
+                runtime,
+                bridge::nativeProbeSharedLibrary
+            )
+            val message = buildString {
+                appendLine("FCL NATIVE BRIDGE")
+                report.bridgeLibraries.forEach { library ->
+                    appendLine("${if (library.loaded) "✓" else "✕"} ${library.name}")
+                    if (!library.loaded) appendLine("  ${library.message}")
+                }
+                appendLine()
+                appendLine("LWJGL natives: ${report.lwjglNativeLibraries.size}")
+                appendLine("Java Runtime: ${if (report.javaRuntimeReady) "READY" else "NOT READY"}")
+                report.javaRuntime?.errors?.forEach { appendLine("• $it") }
+                appendLine()
+                append(if (report.readyForBridgeIntegration) {
+                    "Предварительные зависимости найдены. Это ещё не означает, что Minecraft запускается."
+                } else {
+                    "FCL ещё не подключён полностью. Проверка не запускает игру и не изменяет файлы."
+                })
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Проверка FCL / LWJGL")
+                .setMessage(message)
+                .setPositiveButton("ОК", null)
+                .show()
+        } catch (error: Throwable) {
+            toast("Проверка native-моста не удалась: ${error.message ?: error.javaClass.simpleName}")
         }
     }
+
+    private fun requiredJavaMajor(versionId: String): Int? =
+        MinecraftJavaRequirement.forVersion(versionId)
 
     private fun runtimeJavaMajor(runtime: File): Int? {
         val properties = File(runtime, "runtime.properties")
@@ -1601,6 +1677,9 @@ class MainActivity : Activity() {
         body.addView(action("ОТКРЫТЬ CURSEFORGE") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.curseforge.com/minecraft")))
         }, LinearLayout.LayoutParams(-1, dp(40)))
+        body.addView(action("ПРОВЕРИТЬ ANDROID SURFACE + EGL") {
+            startActivity(Intent(this, AndroidGameSurfaceHostTestActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
         body.addView(text("Профили Forge/Fabric/NeoForge здесь используются как фильтры совместимости каталога. Android ARM64 Java Runtime уже встроен в NEXORA и доступен в менеджере версий. Полноценный запуск Minecraft Java пока готовится: ещё подключаются JVM host, Android-графика LWJGL/GLFW и авторизация.", 10f, muted))
     }
 
@@ -1780,7 +1859,12 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                contentResolver.openInputStream(uri).use { raw ->
+                val archiveInput = if (uri.scheme == "file") {
+                    File(requireNotNull(uri.path) { "Путь к архиву не указан" }).inputStream()
+                } else {
+                    contentResolver.openInputStream(uri)
+                }
+                archiveInput.use { raw ->
                     requireNotNull(raw) { "Не удалось открыть архив" }
                     if (isTarXz) {
                         org.apache.commons.compress.archivers.tar.TarArchiveInputStream(

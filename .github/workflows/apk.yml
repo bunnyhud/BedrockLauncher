@@ -2,6 +2,8 @@ name: Build NEXORA BEDROCK APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -137,6 +139,17 @@ jobs:
           readelf -Ws /tmp/libnexora_window.so | grep -Eq 'GLOBAL DEFAULT +[0-9]+ Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe$'
           unzip -l "$APK" | grep -Eq "lib/arm64-v8a/libc\+\+_shared\.so$"
           echo "NEXORA JNI probes and the shared Android C++ runtime are packaged."
+      - name: Report FCL game-launch bridge packaging status
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          for library in libfcl.so libpojavexec_awt.so libpojavexec.so; do
+            if unzip -l "$APK" | grep -Eq "lib/arm64-v8a/${library}$"; then
+              echo "$library: packaged"
+            else
+              echo "::warning::$library is not packaged; Minecraft Java launch remains unavailable in this build."
+            fi
+          done
       - name: Verify packaged MobileGlues ELF
         run: |
           set -euo pipefail
