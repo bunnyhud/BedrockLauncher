@@ -158,9 +158,64 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
     std::string glVersion = "unknown";
     if (success) {
         glViewport(0, 0, ANativeWindow_getWidth(window), ANativeWindow_getHeight(window));
-        glClearColor(0.035f, 0.18f, 0.29f, 1.0f);
+        glClearColor(0.035f, 0.055f, 0.09f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
-        success = glGetError() == GL_NO_ERROR && eglSwapBuffers(display, eglSurface) == EGL_TRUE;
+
+        const char* vertexSource =
+            "attribute vec2 aPosition;\\n"
+            "varying vec3 vColor;\\n"
+            "void main() { gl_Position = vec4(aPosition, 0.0, 1.0); "
+            "vColor = vec3((aPosition.x + 1.0) * 0.5, 0.75, (aPosition.y + 1.0) * 0.5); }";
+        const char* fragmentSource =
+            "precision mediump float;\\n"
+            "varying vec3 vColor;\\n"
+            "void main() { gl_FragColor = vec4(vColor, 1.0); }";
+        auto compileShader = [](GLenum type, const char* source) -> GLuint {
+            const GLuint shader = glCreateShader(type);
+            if (shader == 0) return 0;
+            glShaderSource(shader, 1, &source, nullptr);
+            glCompileShader(shader);
+            GLint compiled = GL_FALSE;
+            glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+            if (compiled != GL_TRUE) {
+                glDeleteShader(shader);
+                return 0;
+            }
+            return shader;
+        };
+
+        const GLuint vertexShader = compileShader(GL_VERTEX_SHADER, vertexSource);
+        const GLuint fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+        GLuint program = 0;
+        if (vertexShader != 0 && fragmentShader != 0) {
+            program = glCreateProgram();
+            glAttachShader(program, vertexShader);
+            glAttachShader(program, fragmentShader);
+            glBindAttribLocation(program, 0, "aPosition");
+            glLinkProgram(program);
+            GLint linked = GL_FALSE;
+            glGetProgramiv(program, GL_LINK_STATUS, &linked);
+            if (linked != GL_TRUE) {
+                glDeleteProgram(program);
+                program = 0;
+            }
+        }
+        if (vertexShader != 0) glDeleteShader(vertexShader);
+        if (fragmentShader != 0) glDeleteShader(fragmentShader);
+
+        if (program != 0) {
+            const GLfloat vertices[] = { 0.0f, 0.75f, -0.75f, -0.65f, 0.75f, -0.65f };
+            glUseProgram(program);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, vertices);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glDisableVertexAttribArray(0);
+            glUseProgram(0);
+            glDeleteProgram(program);
+        }
+
+        success = program != 0 && glGetError() == GL_NO_ERROR &&
+                  eglSwapBuffers(display, eglSurface) == EGL_TRUE;
         if (!success) error = eglGetError();
         const char* vendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
         const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
