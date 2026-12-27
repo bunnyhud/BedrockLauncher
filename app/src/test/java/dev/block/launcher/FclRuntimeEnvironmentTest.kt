@@ -108,6 +108,38 @@ class FclRuntimeEnvironmentTest {
         }
     }
 
+    @Test
+    fun stopsBeforeChangingDirectoryWhenEnvironmentSetupFails() {
+        temporaryFolder.create()
+        try {
+            val root = temporaryFolder.newFolder("runtime")
+            val java = File(root, "bin/java").apply { parentFile?.mkdirs(); writeText("") }
+            val jli = File(root, "lib/libjli.so").apply { parentFile?.mkdirs(); writeText("") }
+            val jvm = File(root, "lib/server/libjvm.so").apply { parentFile?.mkdirs(); writeText("") }
+            val nativeDir = temporaryFolder.newFolder("native")
+            val lwjglDir = temporaryFolder.newFolder("lwjgl")
+            val nativesDir = temporaryFolder.newFolder("natives")
+            val workingDir = temporaryFolder.newFolder("game")
+            val homeDir = temporaryFolder.newFolder("home")
+            val tmpDir = temporaryFolder.newFolder("tmp")
+            val bridge = RecordingBridge(failingEnvironmentName = "HOME")
+
+            val result = FclRuntimeEnvironment(bridge).prepare(
+                plan(java, jli, jvm, nativesDir, workingDir),
+                nativeDir,
+                lwjglDir,
+                homeDir,
+                tmpDir
+            )
+
+            assertTrue(result is FclRuntimeEnvironment.Result.Failure)
+            assertEquals(null, bridge.workingDirectory)
+            assertEquals(setOf("JAVA_HOME"), bridge.environment.keys)
+        } finally {
+            temporaryFolder.delete()
+        }
+    }
+
     private fun plan(
         java: File,
         jli: File,
@@ -132,11 +164,14 @@ class FclRuntimeEnvironmentTest {
         runtimeJavaMajor = 21
     )
 
-    private class RecordingBridge : FclRuntimeEnvironment.NativeBridge {
+    private class RecordingBridge(
+        private val failingEnvironmentName: String? = null
+    ) : FclRuntimeEnvironment.NativeBridge {
         val environment = mutableMapOf<String, String>()
         var workingDirectory: String? = null
 
         override fun setEnvironment(name: String, value: String): String {
+            if (name == failingEnvironmentName) return "ENV: failed"
             environment[name] = value
             return "ENV: set"
         }
