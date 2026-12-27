@@ -1,59 +1,36 @@
-# Java engine integration decision
+# FCL integration decision
 
-**Decision:** stop expanding diagnostic-only JVM/GL tests as if they were a game runtime. The next Java milestone is to integrate a proven Android Java Edition runtime architecture while preserving NEXORA's launcher UI, version manager, Bedrock tools, and project identity.
+**Decision:** use Fold Craft Launcher (FCL) as the Java Edition implementation source instead of building a JVM/game engine from scratch. Preserve NEXORA's launcher identity, navigation, Bedrock tools, and existing project-specific features.
 
-## What the current project already provides
+## Upstream source
 
-- Official Mojang version manifest, client/library/assets downloads, and SHA-1 checks.
-- Android ARM64 OpenJDK runtime management.
-- Mojang launch argument and classpath preparation.
-- MobileGlues as an OpenGL ES implementation.
-- Android Surface, EGL, keyboard, and pointer smoke tests.
+- Project: https://github.com/FCL-Team/FoldCraftLauncher
+- License: GPL-3.0
+- Main Android module: `FCL`
+- Supporting modules: `LWJGL`, `Terracotta`, and `ZipFileSystem`
+- The project uses HMCL-derived launcher core functionality and an Amethyst-Android game backend.
 
-These pieces are useful, but they are not enough to launch the game.
+FCL is a complete Android Java Edition launcher architecture, not just a runtime archive. Its source includes version management, JVM startup, rendering/window integration, controls, resource management, and mod-loader support.
 
-## The missing engine layer
+## Required license handling
 
-MobileGlues translates desktop OpenGL usage to OpenGL ES. It is not a complete Java game runtime and does not provide the whole GLFW/LWJGL, Java VM bootstrap, native-library loading, AWT compatibility, or game lifecycle.
+FCL is GPL-3.0. Before integrating its code, retain copyright and license notices, include the GPL license and corresponding source, document modifications, and review every submodule and bundled dependency license. A combined derivative distribution may require NEXORA's distributed source to comply with GPL-3.0. Do not copy official signing keys, private credentials, or release secrets from upstream.
 
-A real Android Java launcher also needs to:
-1. Load a compatible HotSpot runtime through the Android native linker.
-2. Initialize the JVM with Android-specific library paths and class-loader handling.
-3. Build the runtime classpath and version-specific JVM/game arguments.
-4. Initialize a supported GLFW/SDL window and input backend on Android.
-5. Connect the renderer to the Android surface and MobileGlues.
-6. Route logs, crash reports, exit handling, keyboard, pointer, touch, and audio.
-7. Authenticate through the supported Microsoft account flow.
+## NEXORA integration strategy
 
-The current `JvmProbeActivity` is a diagnostic only. Its successful `JNI_CreateJavaVM` smoke call does not prove that the Minecraft main class can load or render.
+1. Pin a specific FCL commit and record its submodule revisions.
+2. Audit Gradle plugins, SDK/NDK versions, native libraries, ABI filters, assets, and dependency licenses.
+3. Build the upstream FCL modules independently in CI for ARM64 before changing NEXORA's app.
+4. Identify the smallest safe integration boundary: prefer using FCL's Java launch/runtime/backend modules behind a NEXORA adapter rather than replacing the NEXORA application shell.
+5. Connect NEXORA's version/profile screens to FCL's game installation and launch APIs.
+6. Keep Bedrock functionality and existing NEXORA UI intact.
+7. Build and test a vanilla Java profile on a real ARM64 Android device. A successful CI build alone is not proof of game launch.
+8. Add broader mod-loader, controls, shader, and account features only after the vanilla launch is verified.
 
-## Evaluated upstream implementation
+## Current NEXORA state
 
-[MojoLauncher](https://github.com/MojoLauncher/MojoLauncher) is an actively maintained Android Minecraft Java launcher based on PojavLauncher. Its public `v3_openjdk` branch contains an end-to-end architecture worth integrating rather than recreating blindly:
-
-- `GameRunner`: game version, renderer, runtime, native paths, and launch arguments.
-- `JavaRunner`: JVM argument preparation and native JVM startup.
-- `jre_launcher`: HotSpot loading, JVM initialization, class-loader hooks, and main-class invocation.
-- GLFW and SDL JNI modules.
-- Renderer implementations and Android window/input integration.
-- Runtime and compatibility support.
-
-Upstream project: https://github.com/MojoLauncher/MojoLauncher/tree/v3_openjdk
-
-MojoLauncher is licensed under **LGPL-3.0**. Any source integration must preserve the license, copyright notices, source availability obligations, and the licenses of its submodules and bundled dependencies. Do not copy upstream files without carrying their notices.
-
-## Integration sequence
-
-1. Pin and audit the upstream revision, submodules, build requirements, and third-party notices.
-2. Build the upstream engine modules in CI for Android ARM64 without changing NEXORA's application ID or launcher UI.
-3. Add a narrow NEXORA adapter between the existing installed-version/profile data and the engine's runtime/game-runner APIs.
-4. Reuse NEXORA's official Mojang downloads only after verifying metadata, native classifiers, assets, and classpath compatibility with the engine.
-5. Add a supported Microsoft sign-in flow; never substitute cracked/offline authentication.
-6. Launch one clean vanilla version on a real ARM64 Android device and capture the full startup log.
-7. Only after reaching the title screen, add touch controls, audio, settings, and broader version/mod compatibility.
+NEXORA already contains Mojang metadata/download handling, runtime inspection and selection, launch-plan preparation, MobileGlues packaging, and diagnostic JVM/Surface probes. These should be evaluated for reuse or removal after the FCL integration audit. Do not keep diagnostic-only code as a substitute for the FCL game backend.
 
 ## Release gate
 
-A Java release is not complete until a real device reaches the Minecraft title screen and accepts input. A successful Gradle build, runtime probe, JLI probe, EGL test, or generated launch plan is not a substitute.
-
-APK size is not a release target. Prefer a working, tested build over artificial size thresholds or filler assets.
+A Java milestone is complete only when a real device launches a legitimate vanilla Minecraft Java profile, reaches the title screen, and accepts input. Preserve the existing Bedrock launcher functionality throughout the migration.
