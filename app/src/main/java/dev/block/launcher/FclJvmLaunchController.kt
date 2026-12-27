@@ -5,10 +5,7 @@ import java.io.File
 
 /**
  * Narrow adapter for the real FCL VMLauncher JNI entry point.
- *
- * Call launch() from a dedicated worker thread. This adapter does not build
- * Minecraft arguments or install FCL native dependencies; those must already
- * be present in the APK's nativeLibraryDir.
+ * Call launch() from a dedicated worker thread.
  */
 internal class FclJvmLaunchController(context: Context) {
     private val nativeDirectory = File(context.applicationInfo.nativeLibraryDir).canonicalFile
@@ -19,12 +16,7 @@ internal class FclJvmLaunchController(context: Context) {
     }
 
     fun launch(arguments: Array<String>): Result {
-        if (arguments.isEmpty()) {
-            return Result.NotReady("Список аргументов JVM пуст")
-        }
-        if (arguments.any { it.indexOf('\u0000') >= 0 }) {
-            return Result.NotReady("Аргументы JVM содержат недопустимый нулевой символ")
-        }
+        validateArguments(arguments)?.let { return Result.NotReady(it) }
 
         val requiredLibraries = listOf(
             "libfcl.so",
@@ -33,37 +25,44 @@ internal class FclJvmLaunchController(context: Context) {
         )
         val missing = requiredLibraries.filterNot { File(nativeDirectory, it).isFile }
         if (missing.isNotEmpty()) {
-            return Result.NotReady(
-                "FCL native runtime не установлен: ${missing.joinToString()}"
-            )
+            return Result.NotReady("FCL native runtime не установлен: ${missing.joinToString()}")
         }
 
         return try {
             loadNativeLibraries()
             Result.Exited(com.oracle.dalvik.VMLauncher.launchJVM(arguments))
         } catch (error: UnsatisfiedLinkError) {
-            Result.NotReady(
-                "Не удалось загрузить FCL JNI: ${error.message.orEmpty()}"
-            )
+            Result.NotReady("Не удалось загрузить FCL JNI: ${error.message.orEmpty()}")
         } catch (error: SecurityException) {
-            Result.NotReady(
-                "Android запретил загрузку FCL JNI: ${error.message.orEmpty()}"
-            )
+            Result.NotReady("Android запретил загрузку FCL JNI: ${error.message.orEmpty()}")
         }
     }
 
     private fun loadNativeLibraries() {
         synchronized(loadLock) {
-            if (loaded) return
-            System.load(File(nativeDirectory, "libfcl.so").absolutePath)
-            System.load(File(nativeDirectory, "libpojavexec_awt.so").absolutePath)
-            System.load(File(nativeDirectory, "libpojavexec.so").absolutePath)
-            loaded = true
+            for (name in requiredLibraryNames) {
+                if (name in loadedLibraries) continue
+                System.load(File(nativeDirectory, name).absolutePath)
+                loadedLibraries += name
+            }
         }
     }
 
     private companion object {
+        val requiredLibraryNames = listOf(
+            "libfcl.so",
+            "libpojavexec_awt.so",
+            "libpojavexec.so"
+        )
         val loadLock = Any()
-        @Volatile var loaded = false
+        val loadedLibraries = mutableSetOf<String>()
+
+        internal fun validateArguments(arguments: Array<String>): String? {
+            if (arguments.isEmpty()) return "Список аргументов JVM пуст"
+            if (arguments.any { it.indexOf('\\u0000') >= 0 }) {
+                return "Аргументы JVM содержат недопустимый нулевой символ"
+            }
+            return null
+        }
     }
 }
