@@ -38,8 +38,12 @@ internal class FclRuntimeEnvironment(
 
         val home = homeDirectory.canonicalFile
         val temporary = temporaryDirectory.canonicalFile
+        val workingDirectory = plan.workingDirectory.canonicalFile
         if (!home.isDirectory || !temporary.isDirectory) {
             return Result.Failure("HOME или TMPDIR не существует")
+        }
+        if (!workingDirectory.isDirectory) {
+            return Result.Failure("Рабочая директория Minecraft отсутствует")
         }
 
         val environment = linkedMapOf(
@@ -56,10 +60,6 @@ internal class FclRuntimeEnvironment(
             if (result != "ENV: set") return Result.Failure("$name: $result")
         }
 
-        val workingDirectory = plan.workingDirectory.canonicalFile
-        if (!workingDirectory.isDirectory) {
-            return Result.Failure("Рабочая директория Minecraft отсутствует")
-        }
         val changedDirectory = runCatching {
             nativeBridge.setWorkingDirectory(workingDirectory)
         }.getOrElse { return Result.Failure("CHDIR: ${it.message.orEmpty()}") }
