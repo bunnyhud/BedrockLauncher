@@ -43,6 +43,20 @@ class MinecraftInputRouterTest {
     }
 
     @Test
+    fun rightModifiersMetaAndKeypadKeysMapToGlfw() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        listOf(59, 60, 113, 114, 57, 58, 117, 118, 82, 160, 161)
+            .forEach { router.key(it, MinecraftInputEvent.Action.DOWN) }
+
+        assertEquals(
+            listOf(340, 344, 341, 345, 342, 346, 343, 347, 348, 335, 336),
+            events.map { it.keyCode }
+        )
+    }
+
+    @Test
     fun touchscreenTapProducesPointerAndLeftMouseEvents() {
         val events = mutableListOf<MinecraftInputEvent>()
         val router = MinecraftInputRouter(events::add)
