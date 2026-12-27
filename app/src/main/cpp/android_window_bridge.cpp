@@ -480,3 +480,30 @@ Java_dev_block_launcher_JvmProbeActivity_nativeLaunchJliVersionProbe(
     dlclose(handle);
     return toJavaString(env, message);
 }
+
+
+// Load one candidate runtime library with the Android linker. This is a readiness
+// check only: it does not call any FCL entry point or start a JVM.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeSharedLibrary(
+    JNIEnv* env, jobject /* thiz */, jstring libraryPath) {
+    if (libraryPath == nullptr) return toJavaString(env, "Library probe: path is missing");
+    const char* rawPath = env->GetStringUTFChars(libraryPath, nullptr);
+    if (rawPath == nullptr) return toJavaString(env, "Library probe: could not read path");
+    const std::string path(rawPath);
+    env->ReleaseStringUTFChars(libraryPath, rawPath);
+    if (path.empty() || path.front() != '/' || path.find("/../") != std::string::npos ||
+        path.size() < 4 || path.compare(path.size() - 3, 3, ".so") != 0) {
+        return toJavaString(env, "Library probe: expected a safe absolute .so path");
+    }
+    dlerror();
+    void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (handle == nullptr) {
+        const char* error = dlerror();
+        char message[768];
+        std::snprintf(message, sizeof(message), "LOAD FAILED: %s", error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+    dlclose(handle);
+    return toJavaString(env, "LOAD OK: Android linker resolved this library");
+}
