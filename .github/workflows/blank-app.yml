@@ -38,8 +38,8 @@ jobs:
           set -euo pipefail
           APK="blank-app/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
-          aapt dump badging "$APK" | grep -F "package: name='app.blank.surface' versionCode='0' versionName='0'"
-          aapt dump badging "$APK" | grep -F "application-label:''"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='app.blank.surface' versionCode='0' versionName='0'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "application-label:''"
           stat -c "APK size: %s bytes" "$APK"
       - uses: actions/upload-artifact@v4
         with:
