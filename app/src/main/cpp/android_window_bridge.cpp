@@ -12,6 +12,9 @@
 #include <string>
 #include <deque>
 #include <vector>
+#include <unordered_map>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 constexpr const char* kTag = "NexoraWindow";
@@ -31,6 +34,8 @@ struct NativeInputEvent {
 std::mutex gInputMutex;
 std::deque<NativeInputEvent> gInputQueue;
 constexpr size_t kMaxQueuedInputEvents = 2048;
+std::mutex gRuntimeLibraryMutex;
+std::unordered_map<std::string, void*> gRuntimeLibraryHandles;
 
 void replaceWindow(ANativeWindow* next) {
     std::lock_guard<std::mutex> lock(gWindowMutex);
@@ -586,6 +591,102 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeSharedLibrary(
     }
     dlclose(handle);
     return toJavaString(env, "LOAD OK: Android linker resolved this library");
+}
+
+
+// Process-wide environment and native-library bridge used by the future FCL adapter.
+// Handles stay loaded for the process lifetime because JVM/LWJGL may retain symbols.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeRuntimeBridge_nativeSetEnvironment(
+    JNIEnv* env, jobject /* thiz */, jstring nameValue, jstring contentValue) {
+    if (nameValue == nullptr || contentValue == nullptr) {
+        return toJavaString(env, "ENV: name or value is missing");
+    }
+    const char* rawName = env->GetStringUTFChars(nameValue, nullptr);
+    const char* rawValue = env->GetStringUTFChars(contentValue, nullptr);
+    if (rawName == nullptr || rawValue == nullptr) {
+        if (rawName) env->ReleaseStringUTFChars(nameValue, rawName);
+        if (rawValue) env->ReleaseStringUTFChars(contentValue, rawValue);
+        return toJavaString(env, "ENV: could not read name or value");
+    }
+    const std::string name(rawName);
+    const std::string value(rawValue);
+    env->ReleaseStringUTFChars(nameValue, rawName);
+    env->ReleaseStringUTFChars(contentValue, rawValue);
+
+    if (name.empty() || name.size() > 128 ||
+        !((name[0] >= 'A' && name[0] <= 'Z') || name[0] == '_') ||
+        value.size() > 32768 || value.find('\0') != std::string::npos) {
+        return toJavaString(env, "ENV: invalid environment variable name or value");
+    }
+    for (char character : name) {
+        if (!((character >= 'A' && character <= 'Z') ||
+              (character >= '0' && character <= '9') || character == '_')) {
+            return toJavaString(env, "ENV: variable names must use A-Z, 0-9 and underscore");
+        }
+    }
+    if (setenv(name.c_str(), value.c_str(), 1) != 0) {
+        char message[256];
+        std::snprintf(message, sizeof(message), "ENV: setenv failed (errno=%d)", errno);
+        return toJavaString(env, message);
+    }
+    return toJavaString(env, "ENV: set");
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeRuntimeBridge_nativeSetWorkingDirectory(
+    JNIEnv* env, jobject /* thiz */, jstring directoryValue) {
+    if (directoryValue == nullptr) return toJavaString(env, "CHDIR: directory is missing");
+    const char* rawPath = env->GetStringUTFChars(directoryValue, nullptr);
+    if (rawPath == nullptr) return toJavaString(env, "CHDIR: could not read directory");
+    const std::string path(rawPath);
+    env->ReleaseStringUTFChars(directoryValue, rawPath);
+    struct stat status {};
+    if (path.empty() || path.front() != '/' || stat(path.c_str(), &status) != 0 ||
+        !S_ISDIR(status.st_mode)) {
+        return toJavaString(env, "CHDIR: expected an existing absolute directory");
+    }
+    if (chdir(path.c_str()) != 0) {
+        char message[512];
+        std::snprintf(message, sizeof(message), "CHDIR: failed (errno=%d)", errno);
+        return toJavaString(env, message);
+    }
+    char current[PATH_MAX] = {};
+    if (getcwd(current, sizeof(current)) == nullptr) {
+        return toJavaString(env, "CHDIR: changed directory, but getcwd failed");
+    }
+    return toJavaString(env, current);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_block_launcher_AndroidNativeRuntimeBridge_nativeLoadLibrary(
+    JNIEnv* env, jobject /* thiz */, jstring libraryValue) {
+    if (libraryValue == nullptr) return toJavaString(env, "DLOPEN: library path is missing");
+    const char* rawPath = env->GetStringUTFChars(libraryValue, nullptr);
+    if (rawPath == nullptr) return toJavaString(env, "DLOPEN: could not read library path");
+    const std::string path(rawPath);
+    env->ReleaseStringUTFChars(libraryValue, rawPath);
+    if (path.empty() || path.front() != '/' || path.size() < 4 ||
+        path.compare(path.size() - 3, 3, ".so") != 0 ||
+        path.find("/../") != std::string::npos) {
+        return toJavaString(env, "DLOPEN: expected an absolute .so path without parent traversal");
+    }
+
+    std::lock_guard<std::mutex> lock(gRuntimeLibraryMutex);
+    if (gRuntimeLibraryHandles.find(path) != gRuntimeLibraryHandles.end()) {
+        return toJavaString(env, "DLOPEN: already loaded");
+    }
+    dlerror();
+    void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (handle == nullptr) {
+        const char* error = dlerror();
+        char message[1024];
+        std::snprintf(message, sizeof(message), "DLOPEN: failed: %.900s",
+                      error ? error : "unknown linker error");
+        return toJavaString(env, message);
+    }
+    gRuntimeLibraryHandles.emplace(path, handle);
+    return toJavaString(env, "DLOPEN: loaded and retained");
 }
 
 
