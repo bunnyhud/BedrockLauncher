@@ -153,12 +153,21 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
 
     bool success = eglMakeCurrent(display, eglSurface, eglSurface, context) == EGL_TRUE;
     EGLint error = success ? EGL_SUCCESS : eglGetError();
+    std::string glVendor = "unknown";
+    std::string glRenderer = "unknown";
+    std::string glVersion = "unknown";
     if (success) {
         glViewport(0, 0, ANativeWindow_getWidth(window), ANativeWindow_getHeight(window));
         glClearColor(0.035f, 0.18f, 0.29f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         success = glGetError() == GL_NO_ERROR && eglSwapBuffers(display, eglSurface) == EGL_TRUE;
         if (!success) error = eglGetError();
+        const char* vendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
+        const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+        const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+        if (vendor) glVendor = vendor;
+        if (renderer) glRenderer = renderer;
+        if (version) glVersion = version;
     }
 
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -169,12 +178,8 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
 
     char message[512];
     if (success) {
-        const char* vendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
-        const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
-        const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
         std::snprintf(message, sizeof(message), "EGL %d.%d • frame swapped • GPU: %.80s • GL: %.80s • %.80s",
-                      major, minor, vendor ? vendor : "unknown", renderer ? renderer : "unknown",
-                      version ? version : "unknown");
+                      major, minor, glVendor.c_str(), glRenderer.c_str(), glVersion.c_str());
         __android_log_print(ANDROID_LOG_INFO, kTag, "%s", message);
     } else {
         std::snprintf(message, sizeof(message), "EGL: make-current/render/swap failed (0x%04x)", error);
