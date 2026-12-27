@@ -1,0 +1,54 @@
+package dev.block.launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MinecraftInputRouterTest {
+    @Test
+    fun pointerCoordinatesAreNormalizedAndClamped() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        router.pointer(MinecraftInputEvent.Action.MOVE, 150f, -10f, 100, 100)
+
+        assertEquals(1f, events.single().x)
+        assertEquals(0f, events.single().y)
+    }
+
+    @Test
+    fun androidKeysMapToGlfwKeys() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        router.key(29, MinecraftInputEvent.Action.DOWN)
+        router.key(111, MinecraftInputEvent.Action.UP)
+        router.key(19, MinecraftInputEvent.Action.DOWN)
+
+        assertEquals(listOf(65, 256, 265), events.map { it.keyCode })
+    }
+
+    @Test
+    fun unsupportedKeysAndInvalidMouseButtonsAreIgnored() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        router.key(999, MinecraftInputEvent.Action.DOWN)
+        router.mouseButton(9, true)
+
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun mouseButtonsAndScrollAreForwarded() {
+        val events = mutableListOf<MinecraftInputEvent>()
+        val router = MinecraftInputRouter(events::add)
+
+        router.mouseButton(1, true)
+        router.scroll(0.5f, -1f)
+
+        assertEquals(MinecraftInputEvent.Action.DOWN, events[0].action)
+        assertEquals(1, events[0].button)
+        assertEquals(-1f, events[1].scrollY)
+    }
+}
