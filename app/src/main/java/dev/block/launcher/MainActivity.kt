@@ -1206,6 +1206,10 @@ class MainActivity : Activity() {
             startActivity(Intent(this, AndroidGameSurfaceTestActivity::class.java))
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
 
+        body.addView(action("⚙  ПРОВЕРИТЬ FCL + LWJGL", false) {
+            inspectFclBridgeReadiness()
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+
         body.addView(text("УСТАНОВЛЕННЫЕ RUNTIMES: ${runtimes.size}", 11f, green, true))
         runtimes.forEach { runtime ->
             val properties = File(runtime, "runtime.properties").readLines()
@@ -1258,6 +1262,50 @@ class MainActivity : Activity() {
             val dir = File(filesDir, "java_versions").apply { mkdirs() }
             toast("Java-файлы хранятся во внутренней папке приложения: ${dir.name}")
         }, LinearLayout.LayoutParams(-1, dp(40)))
+    }
+
+    private fun inspectFclBridgeReadiness() {
+        val runtimeName = getSharedPreferences("nexora_java", MODE_PRIVATE)
+            .getString("selected_runtime", "")
+            .orEmpty()
+        val runtime = if (runtimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) {
+            File(filesDir, "java_runtimes/$runtimeName")
+        } else {
+            File(filesDir, "java_runtimes/__no_selected_runtime__")
+        }
+        try {
+            val bridge = AndroidNativeWindowBridge()
+            val report = FclRuntimeInspector.inspect(
+                File(applicationInfo.nativeLibraryDir),
+                File(filesDir, "app_runtime/lwjgl/3.3.3/natives/arm64"),
+                runtime,
+                bridge::nativeProbeSharedLibrary
+            )
+            val message = buildString {
+                appendLine("FCL NATIVE BRIDGE")
+                report.bridgeLibraries.forEach { library ->
+                    appendLine("${if (library.loaded) "✓" else "✕"} ${library.name}")
+                    if (!library.loaded) appendLine("  ${library.message}")
+                }
+                appendLine()
+                appendLine("LWJGL natives: ${report.lwjglNativeLibraries.size}")
+                appendLine("Java Runtime: ${if (report.javaRuntimeReady) "READY" else "NOT READY"}")
+                report.javaRuntime?.errors?.forEach { appendLine("• $it") }
+                appendLine()
+                append(if (report.readyForBridgeIntegration) {
+                    "Предварительные зависимости найдены. Это ещё не означает, что Minecraft запускается."
+                } else {
+                    "FCL ещё не подключён полностью. Проверка не запускает игру и не изменяет файлы."
+                })
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Проверка FCL / LWJGL")
+                .setMessage(message)
+                .setPositiveButton("ОК", null)
+                .show()
+        } catch (error: Throwable) {
+            toast("Проверка native-моста не удалась: ${error.message ?: error.javaClass.simpleName}")
+        }
     }
 
     private fun requiredJavaMajor(versionId: String): Int? =
