@@ -15,6 +15,8 @@
 #include <unordered_map>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <limits.h>
+#include <errno.h>
 
 namespace {
 constexpr const char* kTag = "NexoraWindow";
