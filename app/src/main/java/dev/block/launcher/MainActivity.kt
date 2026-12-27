@@ -269,6 +269,47 @@ class MainActivity : Activity() {
         }
         mainColumn.addView(targetPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
+        val javaPrefs = getSharedPreferences("nexora_java", MODE_PRIVATE)
+        val selectedRuntimeName = javaPrefs.getString("selected_runtime", "").orEmpty()
+        val selectedRuntimeDirectory = if (selectedRuntimeName.matches(Regex("[A-Za-z0-9._-]{1,80}"))) {
+            File(filesDir, "java_runtimes/$selectedRuntimeName")
+        } else {
+            File(filesDir, "java_runtimes/__no_selected_runtime__")
+        }
+        val javaReport = runCatching {
+            AndroidRuntimeInspector.inspect(selectedRuntimeDirectory)
+        }.getOrNull()
+        val bridgeMissing = FclRuntimeInspector.requiredBridgeLibraries.filter {
+            !File(applicationInfo.nativeLibraryDir, it).isFile
+        }
+        val lwjglDirectory = File(filesDir, "app_runtime/lwjgl/3.3.3/natives/arm64")
+        val lwjglCount = lwjglDirectory.listFiles()?.count {
+            it.isFile && it.extension.equals("so", ignoreCase = true)
+        } ?: 0
+        val readiness = vertical().apply {
+            background = shape(Color.rgb(18, 24, 20), border, 13)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+        }
+        readiness.addView(text("JAVA • ГОТОВНОСТЬ К ЗАПУСКУ", 11f, green, true))
+        readiness.addView(text(
+            "Runtime: ${if (javaReport?.isReady == true) "ПРОВЕРЕН" else "НЕ ГОТОВ"}  •  FCL: ${if (bridgeMissing.isEmpty()) "найден" else "не подключён"}  •  LWJGL natives: $lwjglCount",
+            10f, pale, true
+        ))
+        readiness.addView(text(
+            if (javaReport?.isReady == true && bridgeMissing.isEmpty() && lwjglCount > 0) {
+                "Предварительные компоненты обнаружены. Полный запуск Minecraft ещё требует интеграции игрового движка."
+            } else {
+                "Java Runtime: ${javaReport?.errors?.firstOrNull() ?: "не выбран"}. Не хватает FCL: ${bridgeMissing.joinToString().ifBlank { "нет" }}."
+            },
+            9f, muted
+        ))
+        readiness.addView(action("ПОДРОБНАЯ ПРОВЕРКА JAVA", false) {
+            tab = "JAVA ВЕРСИИ"
+            render()
+            inspectFclBridgeReadiness()
+        }, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(6) })
+        sideColumn.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
         val playRow = horizontal().apply { gravity = Gravity.CENTER }
         playRow.addView(action(
             if (activeTarget == "java") "▶  ПОДГОТОВИТЬ JAVA" else "▶  ИГРАТЬ В BEDROCK",
