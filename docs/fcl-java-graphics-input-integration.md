@@ -89,3 +89,20 @@ controls are connected yet.
 - Load an absolute `.so` with `RTLD_NOW | RTLD_GLOBAL` and retain its handle for the process lifetime, avoiding premature unload while JVM/LWJGL may still reference symbols.
 
 The Kotlin wrapper validates names, values, directories, and library files before crossing JNI; native code repeats critical checks. These are low-level primitives only. They are not yet wired to `FCLauncher`, do not configure a renderer, and do not make Minecraft launchable by themselves.
+
+
+## Runtime process preparation
+
+`FclRuntimeEnvironment` now builds a bounded, deterministic process environment
+from a validated `JavaLaunchPlan`: `JAVA_HOME`, `HOME`, `TMPDIR`, `PATH`,
+and `LD_LIBRARY_PATH`. It includes the selected runtime's JLI/JVM directories,
+the app's native library directory, the selected LWJGL native directory, and
+the extracted Minecraft natives directory. It verifies all directories before
+changing process state, applies the environment through the JNI bridge, and
+changes to the Minecraft working directory last. Unit tests cover successful
+preparation and missing native-directory rejection.
+
+This is still a preparation primitive, not a launch integration: the app must
+call it on a dedicated worker after installation and before the FCL JVM handoff.
+It does not provide missing FCL binaries, renderer initialization, authentication,
+or a successful Minecraft launch.
