@@ -10,7 +10,7 @@ android {
         applicationId = "app.blank.surface"
         minSdk = 23
         targetSdk = 28
-        versionCode = 0
+        versionCode = 1
         versionName = "0"
     }
 
