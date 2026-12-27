@@ -17,6 +17,7 @@ class AndroidGameSurfaceHostTestActivity : Activity(), AndroidGameSurfaceHost.Li
     private lateinit var status: TextView
     private lateinit var host: AndroidGameSurfaceHost
     private val bridge by lazy { AndroidNativeWindowBridge() }
+    private val inputQueue by lazy { MinecraftNativeInputQueue() }
     private val graphicsWorker = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Nexora-FCL-Surface").apply { isDaemon = true }
     }
@@ -80,8 +81,15 @@ class AndroidGameSurfaceHostTestActivity : Activity(), AndroidGameSurfaceHost.Li
 
     override fun onInput(event: MinecraftInputEvent) {
         inputEvents++
+        val delivered = runCatching {
+            inputQueue.enqueue(event)
+            inputQueue.drain().size
+        }.getOrDefault(0)
         lastInput = "${event.type} / ${event.action}"
-        updateStatus("Входящее событие: $lastInput\nВсего событий: $inputEvents\nGLFW пока не подключён")
+        updateStatus(
+            "Native input: $lastInput\nСобытий принято: $inputEvents\n" +
+                "Передано через JNI: $delivered\nGLFW callbacks пока не подключены"
+        )
     }
 
     override fun onDestroy() {
