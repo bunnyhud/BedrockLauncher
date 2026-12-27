@@ -29,7 +29,7 @@ internal object FclRuntimeInspector {
         val javaRuntime: AndroidRuntimeInspector.Report?
     ) {
         val bridgeReady: Boolean
-            get() = bridgeLibraries.size == requiredBridgeLibraries.size &&
+            get() = bridgeLibraries.size == FclRuntimeInspector.requiredBridgeLibraries.size &&
                 bridgeLibraries.all { it.loaded }
 
         val lwjglNativesPresent: Boolean
