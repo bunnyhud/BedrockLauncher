@@ -162,13 +162,13 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
         glClear(GL_COLOR_BUFFER_BIT);
 
         const char* vertexSource =
-            "attribute vec2 aPosition;\\n"
-            "varying vec3 vColor;\\n"
+            "attribute vec2 aPosition;\n"
+            "varying vec3 vColor;\n"
             "void main() { gl_Position = vec4(aPosition, 0.0, 1.0); "
             "vColor = vec3((aPosition.x + 1.0) * 0.5, 0.75, (aPosition.y + 1.0) * 0.5); }";
         const char* fragmentSource =
-            "precision mediump float;\\n"
-            "varying vec3 vColor;\\n"
+            "precision mediump float;\n"
+            "varying vec3 vColor;\n"
             "void main() { gl_FragColor = vec4(vColor, 1.0); }";
         auto compileShader = [](GLenum type, const char* source) -> GLuint {
             const GLuint shader = glCreateShader(type);
