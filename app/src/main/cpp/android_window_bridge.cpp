@@ -10,11 +10,27 @@
 #include <stdlib.h>
 #include <dlfcn.h>
 #include <string>
+#include <deque>
+#include <vector>
 
 namespace {
 constexpr const char* kTag = "NexoraWindow";
 std::mutex gWindowMutex;
 ANativeWindow* gWindow = nullptr;
+
+struct NativeInputEvent {
+    float type;
+    float action;
+    float x;
+    float y;
+    float keyCode;
+    float button;
+    float scrollX;
+    float scrollY;
+};
+std::mutex gInputMutex;
+std::deque<NativeInputEvent> gInputQueue;
+constexpr size_t kMaxQueuedInputEvents = 2048;
 
 void replaceWindow(ANativeWindow* next) {
     std::lock_guard<std::mutex> lock(gWindowMutex);
@@ -151,10 +167,14 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeEglSmokeTest(
     eglTerminate(display);
     ANativeWindow_release(window);
 
-    char message[128];
+    char message[512];
     if (success) {
-        std::snprintf(message, sizeof(message), "EGL %d.%d + OpenGL ES 2.0: frame rendered and swapped",
-                      major, minor);
+        const char* vendor = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
+        const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+        const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+        std::snprintf(message, sizeof(message), "EGL %d.%d • frame swapped • GPU: %.80s • GL: %.80s • %.80s",
+                      major, minor, vendor ? vendor : "unknown", renderer ? renderer : "unknown",
+                      version ? version : "unknown");
         __android_log_print(ANDROID_LOG_INFO, kTag, "%s", message);
     } else {
         std::snprintf(message, sizeof(message), "EGL: make-current/render/swap failed (0x%04x)", error);
@@ -506,4 +526,49 @@ Java_dev_block_launcher_AndroidNativeWindowBridge_nativeProbeSharedLibrary(
     }
     dlclose(handle);
     return toJavaString(env, "LOAD OK: Android linker resolved this library");
+}
+
+
+// Native-side bounded input queue. A future GLFW adapter can drain this queue
+// from its game thread and translate events to glfwSet* callbacks.
+extern "C" JNIEXPORT void JNICALL
+Java_dev_block_launcher_MinecraftNativeInputQueue_nativePushEvent(
+    JNIEnv* /* env */, jobject /* thiz */, jint type, jint action,
+    jfloat x, jfloat y, jint keyCode, jint button, jfloat scrollX, jfloat scrollY) {
+    std::lock_guard<std::mutex> lock(gInputMutex);
+    if (gInputQueue.size() >= kMaxQueuedInputEvents) gInputQueue.pop_front();
+    gInputQueue.push_back({
+        static_cast<float>(type), static_cast<float>(action), x, y,
+        static_cast<float>(keyCode), static_cast<float>(button), scrollX, scrollY
+    });
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_dev_block_launcher_MinecraftNativeInputQueue_nativeDrainEvents(
+    JNIEnv* env, jobject /* thiz */) {
+    std::deque<NativeInputEvent> events;
+    {
+        std::lock_guard<std::mutex> lock(gInputMutex);
+        events.swap(gInputQueue);
+    }
+    const jsize valueCount = static_cast<jsize>(events.size() * 8);
+    jfloatArray result = env->NewFloatArray(valueCount);
+    if (result == nullptr || valueCount == 0) return result;
+    std::vector<jfloat> values;
+    values.reserve(static_cast<size_t>(valueCount));
+    for (const NativeInputEvent& event : events) {
+        values.insert(values.end(), {
+            event.type, event.action, event.x, event.y,
+            event.keyCode, event.button, event.scrollX, event.scrollY
+        });
+    }
+    env->SetFloatArrayRegion(result, 0, valueCount, values.data());
+    return result;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_block_launcher_MinecraftNativeInputQueue_nativePendingEventCount(
+    JNIEnv* /* env */, jobject /* thiz */) {
+    std::lock_guard<std::mutex> lock(gInputMutex);
+    return static_cast<jint>(gInputQueue.size());
 }
