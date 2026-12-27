@@ -9,7 +9,7 @@ import java.io.File
  * lifecycle. It is not proof that LWJGL, the renderer, or Minecraft can launch.
  */
 internal object FclRuntimeInspector {
-    private val requiredBridgeLibraries = listOf(
+    internal val requiredBridgeLibraries = listOf(
         "libfcl.so",
         "libpojavexec_awt.so",
         "libpojavexec.so"
@@ -46,7 +46,7 @@ internal object FclRuntimeInspector {
         nativeLibraryDirectory: File,
         lwjglNativeDirectory: File,
         javaRuntimeDirectory: File,
-        nativeBridge: AndroidNativeWindowBridge
+        nativeLibraryProbe: (String) -> String
     ): Report {
         val nativeRoot = nativeLibraryDirectory.canonicalFile
         val bridgeResults = requiredBridgeLibraries.map { name ->
@@ -55,7 +55,7 @@ internal object FclRuntimeInspector {
                 LibraryResult(name, library, false, "Файл не найден в nativeLibraryDir")
             } else {
                 val result = runCatching {
-                    nativeBridge.nativeProbeSharedLibrary(library.absolutePath)
+                    nativeLibraryProbe(library.absolutePath)
                 }.getOrElse { error ->
                     "LOAD FAILED: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 }
