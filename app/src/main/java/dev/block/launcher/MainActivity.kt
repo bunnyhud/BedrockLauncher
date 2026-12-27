@@ -1859,7 +1859,12 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                contentResolver.openInputStream(uri).use { raw ->
+                val archiveInput = if (uri.scheme == "file") {
+                    File(requireNotNull(uri.path) { "Путь к архиву не указан" }).inputStream()
+                } else {
+                    contentResolver.openInputStream(uri)
+                }
+                archiveInput.use { raw ->
                     requireNotNull(raw) { "Не удалось открыть архив" }
                     if (isTarXz) {
                         org.apache.commons.compress.archivers.tar.TarArchiveInputStream(
