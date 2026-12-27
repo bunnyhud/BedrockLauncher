@@ -76,6 +76,38 @@ class FclRuntimeEnvironmentTest {
         }
     }
 
+    @Test
+    fun rejectsMissingWorkingDirectoryBeforeChangingProcessEnvironment() {
+        temporaryFolder.create()
+        try {
+            val root = temporaryFolder.newFolder("runtime")
+            val java = File(root, "bin/java").apply { parentFile?.mkdirs(); writeText("") }
+            val jli = File(root, "lib/libjli.so").apply { parentFile?.mkdirs(); writeText("") }
+            val jvm = File(root, "lib/server/libjvm.so").apply { parentFile?.mkdirs(); writeText("") }
+            val nativeDir = temporaryFolder.newFolder("native")
+            val lwjglDir = temporaryFolder.newFolder("lwjgl")
+            val nativesDir = temporaryFolder.newFolder("natives")
+            val homeDir = temporaryFolder.newFolder("home")
+            val tmpDir = temporaryFolder.newFolder("tmp")
+            val missingWorkingDir = File(temporaryFolder.root, "missing-game")
+            val bridge = RecordingBridge()
+
+            val result = FclRuntimeEnvironment(bridge).prepare(
+                plan(java, jli, jvm, nativesDir, missingWorkingDir),
+                nativeDir,
+                lwjglDir,
+                homeDir,
+                tmpDir
+            )
+
+            assertTrue(result is FclRuntimeEnvironment.Result.Failure)
+            assertTrue(bridge.environment.isEmpty())
+            assertEquals(null, bridge.workingDirectory)
+        } finally {
+            temporaryFolder.delete()
+        }
+    }
+
     private fun plan(
         java: File,
         jli: File,
