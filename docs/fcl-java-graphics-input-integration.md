@@ -33,6 +33,13 @@ Required upstream files include:
 - The native `fcl`, `pojavexec`, and `pojavexec_awt` components and their
   matching headers/build configuration.
 
+**Current adapter:** `FclJvmLaunchController` validates the argument vector,
+checks for the three required FCL bridge libraries in the APK native library
+directory, loads them in dependency order, and calls `VMLauncher.launchJVM`.
+It deliberately returns a clear not-ready result while those `.so` files are
+missing. This is only the guarded JNI handoff; it does not yet prepare the full
+`FCLauncher` environment or Minecraft arguments.
+
 **Integration gate:** do not call stage 4 complete until the native FCL launcher
 and its dependencies are built for the target ABI, loaded in the app, and a
 real Minecraft launch reaches the game's main class. A JLI `-version` test is
@@ -41,10 +48,11 @@ not sufficient.
 ## Stage 6 — graphics surface
 
 The new `AndroidGameSurfaceHost` owns the Android surface lifecycle and reports
-creation, resize, and destruction with a generation counter. The next native
-adapter must connect those callbacks to FCL's window bridge and the selected
-renderer. A Surface or EGL smoke test alone does not provide GLFW, GL4ES, Zink,
-SDL, or Minecraft rendering.
+creation, resize, and destruction with a generation counter. The new
+`AndroidGameSurfaceHostTestActivity` consumes that host, acquires/releases an
+`ANativeWindow`, and runs an EGL frame/swap smoke test on a worker thread. It is
+reachable from the Java catalog. This validates the Android surface-to-EGL
+path only; it does not provide GLFW, GL4ES, Zink, SDL, or Minecraft rendering.
 
 ## Stage 7 — input
 
@@ -52,7 +60,9 @@ The new `MinecraftInputRouter` normalizes pointer coordinates and translates
 common Android keyboard, mouse-button, and scroll events to GLFW-compatible
 values. The next adapter must forward these events through the actual FCL
 input bridge / GLFW callback queue. Until that is connected, these are tested
-event translations, not in-game controls.
+event translations, not in-game controls. The surface-host test screen now
+counts and displays routed input events so Android event delivery can be
+checked independently of GLFW.
 
 ## Safety and compatibility constraints
 
