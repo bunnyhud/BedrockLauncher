@@ -5,7 +5,7 @@
     <queries><package android:name="com.mojang.minecraftpe"/></queries>
     <application
         android:allowBackup="false"
-        android:label="NEXORA BEDROCK"
+        android:label="NEXORA Launcher"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
@@ -24,6 +24,12 @@
             android:theme="@style/Theme.Nexora" />
         <activity
             android:name=".AndroidGameSurfaceTestActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="landscape"
+            android:exported="false"
+            android:theme="@style/Theme.Nexora" />
+        <activity
+            android:name=".AndroidGameSurfaceHostTestActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="landscape"
             android:exported="false"

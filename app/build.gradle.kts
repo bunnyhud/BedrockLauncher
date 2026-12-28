@@ -6,8 +6,8 @@ android {
         applicationId = "dev.block.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.9.8"
+        versionCode = 19
+        versionName = "0.9.9"
         ndk { abiFilters.add("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
     }
@@ -29,4 +29,5 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
