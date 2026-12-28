@@ -129,8 +129,7 @@ class MainActivity : Activity() {
         more = action("ЕЩЁ  ▾") {
             val popup = android.widget.PopupMenu(this, more)
             listOf(
-                "ДОПОЛНЕНИЯ", "РЕСУРСЫ", "МИРЫ", "СКИНЫ", "СЕРВЕРЫ",
-                "ИЗБРАННОЕ", "СБОРКИ", "ПРОФИЛИ", "JAVA", "МУЗЫКА"
+                "ДОПОЛНЕНИЯ", "СЕРВЕРЫ", "ИЗБРАННОЕ", "ПРОФИЛИ", "JAVA", "МУЗЫКА"
             ).forEach { item -> popup.menu.add(item) }
             popup.setOnMenuItemClickListener { selected ->
                 tab = selected.title.toString()
@@ -147,8 +146,8 @@ class MainActivity : Activity() {
             setPadding(dp(4), 0, dp(7), dp(3))
         }
         status.addView(text(
-            if (version() == null) "● JAVA EDITION  •  NEXORA ${BuildConfig.VERSION_NAME}",
-            9f, if (version() == null) Color.rgb(255, 190, 100) else green, true
+            "● JAVA EDITION  •  NEXORA ${BuildConfig.VERSION_NAME}",
+            9f, green, true
         ))
         root.addView(status, LinearLayout.LayoutParams(-1, dp(22)))
 
@@ -163,15 +162,12 @@ class MainActivity : Activity() {
         hideSystemUi()
         when (tab) {
             "ОБЗОР" -> overview()
-            "СБОРКИ" -> library("СБОРКИ", listOf("mcpack", "mcaddon", "mcworld", "zip"))
+            "СБОРКИ" -> profilesPage()
             "ПРОФИЛИ" -> profilesPage()
-            "ДОПОЛНЕНИЯ" -> library("ДОПОЛНЕНИЯ", listOf("mcaddon", "mcpack"))
-            "РЕСУРСЫ" -> library("РЕСУРС-ПАКИ", listOf("mcpack"))
-            "МИРЫ" -> library("МИРЫ", listOf("mcworld"))
-            "СКИНЫ" -> library("СКИНЫ", listOf("png"))
+            "ДОПОЛНЕНИЯ" -> javaCatalog()
             "КАТАЛОГ" -> catalog()
             "ИЗБРАННОЕ" -> favorites()
-            "ВЕРСИИ" -> versions()
+            "ВЕРСИИ" -> javaVersionsPage()
             "JAVA" -> javaCatalog()
             "JAVA ВЕРСИИ" -> javaVersionsPage()
             "СЕРВЕРЫ" -> servers()
