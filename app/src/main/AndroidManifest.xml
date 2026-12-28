@@ -5,7 +5,7 @@
     <queries><package android:name="com.mojang.minecraftpe"/></queries>
     <application
         android:allowBackup="false"
-        android:label="NEXORA BEDROCK"
+        android:label="NEXORA Launcher"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
